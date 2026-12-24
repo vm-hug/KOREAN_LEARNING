@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:55432/korean_learning}
+    username: ${SPRING_DATASOURCE_USERNAME:korean_learning}
+    password: ${SPRING_DATASOURCE_PASSWORD:local-development-only}
+    hikari:
+      schema: ${APP_DATABASE_SCHEMA:public}
+  flyway:
+    default-schema: ${APP_DATABASE_SCHEMA:public}
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+app:
+  firebase:
+    project-id: ${FIREBASE_PROJECT_ID:demo-korean-learning}
+  media:
+    provider: ${MEDIA_PROVIDER:local}
+  phase3:
+    provider: ${AI_PROVIDER:demo}

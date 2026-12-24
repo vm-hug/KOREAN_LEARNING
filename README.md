@@ -1,12 +1,12 @@
 # Học Hàn
 
-Ứng dụng học tiếng Hàn cho người Việt. Giai đoạn 1 cung cấp app học viên Flutter trên Android, iOS, Web, app quản trị Flutter Web và backend chung Spring Boot.
+Ứng dụng học tiếng Hàn cho người Việt. Dự án dùng Flutter cho học viên và quản trị, Spring Boot và PostgreSQL cho backend. Giai đoạn 2 bổ sung kho từ, bộ thẻ, ôn lặp ngắt quãng, lịch nhắc và thống kê.
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `apps/learner-app` | Đăng ký, đăng nhập, hồ sơ, mục tiêu và ảnh đại diện |
-| `apps/admin-web` | Đăng nhập nhân viên, quản lý tài khoản và nhật ký |
-| `packages/platform_client` | Firebase Auth, Dio và màn hình đăng nhập dùng chung |
+| `apps/learner-app` | Tài khoản, kho từ, bộ thẻ, ôn tập, tiến độ và lịch nhắc |
+| `apps/admin-web` | Tài khoản, nhật ký và quản lý xuất bản từ vựng, bộ thẻ |
+| `packages/platform_client` | Firebase Auth, Dio và giao diện dùng chung |
 | `backend` | REST API, Spring Security, PostgreSQL, Flyway và Cloudinary |
 | `docs` | Kiến trúc, ERD, API, roadmap và kết quả kiểm tra |
 
@@ -32,6 +32,34 @@ Mở các terminal riêng và chạy từng lệnh bên dưới tại thư mục
 
 Android emulator dùng `10.0.2.2` mặc định cho API và Firebase Emulator. Dùng `flutter devices` để lấy ID thiết bị rồi chạy `./scripts/run-flutter.sh learner <device-id>`. Khi dùng điện thoại Android thật, cấu hình API qua `ANDROID_API_BASE_URL` và đặt `SERVER_ADDRESS` theo địa chỉ LAN của máy chạy backend. Dùng Firebase thật cho thiết bị kết nối qua LAN. iOS dùng bundle ID `com.koreanlearning.learner` và target tối thiểu iOS 15. Android dùng cùng application ID và min SDK 24.
 
+## Thử luồng học Giai đoạn 2
+
+1. Đăng nhập tại [ứng dụng học viên](http://localhost:5173/). Mở **Bộ thẻ → Catalog → Tiếng Hàn mỗi ngày** rồi bấm **Học bộ này**. Bộ mẫu gồm thẻ chữ ở hai chiều Hàn–Việt và Việt–Hàn.
+2. Lật một thẻ rồi chọn **Quên**. Mở **Tạm dừng → Tiếp tục phiên ôn** để kiểm tra phiên được lưu. Kết thúc phiên rồi mở **Tiến độ** và **Sổ tay lỗi sai**.
+3. Để thử dữ liệu cá nhân, dùng **Kho từ → Thêm từ** và **Bộ thẻ → Tạo bộ thẻ**. Trong bộ, dùng **Thêm thẻ** để chọn nghĩa từ kho từ hoặc tự nhập hai mặt. Bấm vào một thẻ để mở nút đổi thứ tự.
+4. Mở **Lịch nhắc học**, bật **Nhắc học theo lịch**, rồi thêm giờ và ngày. Khi đến giờ, bấm **Làm mới** để xem hộp thư. Scheduler chạy mỗi 30 giây. Múi giờ lấy từ **Hồ sơ và mục tiêu**.
+5. Đăng nhập tài khoản staff ở [Admin Web](http://localhost:5174/). Tạo từ hoặc bộ thẻ nháp và thêm thẻ. CONTENT_MANAGER có thể gửi duyệt. ADMIN có thể xuất bản, sau đó học viên thấy nội dung trong kho từ hoặc Catalog. Bộ trả phí chỉ mở các thẻ đánh dấu **Cho xem thử**, tối đa 3 thẻ. Có thể thử **Sao chép bộ** trên bộ mẫu miễn phí. Admin có thể xuất bản qua liên kết và sao chép địa chỉ dành cho học viên. Nếu triển khai Web ngoài localhost, đặt `LEARNER_WEB_ORIGIN` theo địa chỉ Web học viên.
+
+Chạy kiểm thử backend từ `backend/` với `./mvnw -B -ntp verify`. Docker cần hoạt động để Testcontainers tạo PostgreSQL riêng. Trong mỗi app Flutter chạy `flutter analyze --no-pub` và `flutter test --no-pub` sau `flutter pub get`. Xem [trạng thái kiểm thử](docs/STATUS.md) và [API](docs/api.md).
+
+## Thử Giai đoạn 3 trên máy
+
+Giai đoạn này thêm quét ảnh và dịch chữ Hàn, bôi đen và lưu từ theo ngữ cảnh, gia sư, cùng đề trắc nghiệm nháp.
+
+1. Đăng nhập [app học viên](http://localhost:5173/) và mở **Trợ lý → Quét và dịch**. Bấm **Dùng ảnh mẫu → Nhận diện ảnh → Dịch và phân tích**. Bạn cũng có thể dán câu `학교에 갔어요.` hoặc `물 주세요.` trong chế độ demo.
+2. Chọn **학교** và **갔어요**, bấm **Lưu 2 từ đã chọn** rồi tạo bộ thẻ mới. Mở bộ để lật thẻ hoặc bắt đầu phiên ôn SRS. Thử sửa văn bản, phân tích lại và bôi đen cụm **학교에** để phân tích từ theo ngữ cảnh.
+3. Chọn **Trợ lý → Gia sư AI → Hội thoại mới**. Dùng tình huống nhà hàng, hỏi cách xin nước, rồi xác nhận lưu một từ được gợi ý. Vào **Trợ lý → Tạo đề nháp** để chọn bộ vừa tạo và sinh hai câu trắc nghiệm có lời giải.
+4. Trên điện thoại, nút **Nhận diện trên thiết bị** dùng ML Kit cho Android và Vision cho iOS. Có thể chụp hoặc chọn ảnh, cắt, xoay và sửa văn bản trước khi dịch. Chọn **Nhận diện qua máy chủ** khi cần dùng OCR trên backend.
+
+Giao diện hiển thị nhãn **Chế độ demo** khi `AI_PROVIDER=demo`. Bản demo Web nhận ảnh mẫu và hai câu mẫu ở trên. Lịch sử quét được bật theo từng bản. Xóa bản quét hoặc hội thoại sẽ xóa dữ liệu tương ứng. Từ và bộ thẻ đã xác nhận lưu nằm trong thư viện học viên. [API Giai đoạn 3](docs/api.md)
+
+### Bật Gemini thật
+
+1. Đăng nhập Google AI Studio, mở **API Keys → Create API key**, đặt tên khóa rồi chọn dự án. Sao chép khóa vào dòng `GEMINI_API_KEY` trong `.env` cục bộ. [Trang API Keys](https://aistudio.google.com/api-keys) · [Hướng dẫn khóa Gemini API](https://aistudio.google.com/docs/api-key)
+2. Đặt `AI_PROVIDER=gemini` và chọn `GEMINI_MODEL` được dự án hỗ trợ. Cấu hình local đã được thử với `GEMINI_MODEL=gemini-3.5-flash-lite` trên Free tier và `AI_TIMEOUT_SECONDS=45`. Dừng tiến trình backend hiện tại rồi chạy `./scripts/run-backend.sh` tại thư mục gốc dự án. [Giá và gói của Gemini 3.5 Flash-Lite](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)
+3. Tải lại Web học viên và mở **Trợ lý → Quét và dịch → Chọn ảnh**. Chọn [ảnh mẫu PNG](backend/src/main/resources/phase3/ocr-sample.png), bấm **Nhận diện ảnh → Đồng ý và gửi**. Sau khi nhận diện được `학교에 갔어요.`, chọn **Dịch và phân tích → Đồng ý và gửi** để kiểm tra bản dịch tiếng Việt.
+4. Mở **Trợ lý → Gia sư AI → Hội thoại mới**, chọn **Nhà hàng** và gửi câu hỏi `물 주세요. Câu này nghĩa là gì?`. Bấm **Đồng ý và gửi** để kiểm tra phần giải thích.
+
 ## Điền cấu hình thật vào .env
 
 `.env.example` chứa danh sách biến để chia sẻ qua Git. `.env` là bản cục bộ. Mỗi giá trị nằm trên một dòng dạng `KEY=value`, không bọc dấu nháy. Các script chỉ truyền cấu hình Firebase **client** và URL API sang Flutter.
@@ -42,6 +70,12 @@ Android emulator dùng `10.0.2.2` mặc định cho API và Firebase Emulator. D
 2. Trong **Project settings → General → Your apps**, đăng ký hai Web apps dành cho learner và admin. Nếu chạy Android hoặc iOS, đăng ký thêm từng app với ID `com.koreanlearning.learner`. Điền `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_AUTH_DOMAIN` và cặp `*_API_KEY` / `*_APP_ID` của từng app cần chạy. [Cấu hình Firebase cho Flutter](https://firebase.google.com/docs/flutter/setup)
 3. Cấu hình Firebase Admin SDK bằng Application Default Credentials. Nếu dùng service account JSON cho máy dev, lưu file riêng ngoài repo và điền đường dẫn vào `GOOGLE_APPLICATION_CREDENTIALS`. Để trống `FIREBASE_AUTH_EMULATOR_HOST` và `ANDROID_FIREBASE_AUTH_EMULATOR_HOST` khi kết nối Firebase thật. [Cấu hình Firebase Admin SDK](https://firebase.google.com/docs/admin/setup)
 4. Bật **Google** trong **Authentication → Sign-in method** và kiểm tra `localhost` trong **Authentication → Settings → Authorized domains**. Nút **Đăng nhập bằng Google** dùng Firebase popup trên Web học viên và Admin Web. [Đăng nhập liên kết với Firebase](https://firebase.google.com/docs/auth/flutter/federated-auth)
+
+### Thông báo đẩy
+
+Hộp thư nhắc học hoạt động với Auth Emulator và Firebase thật. Để bật thông báo đẩy trên Web, bật Firebase Cloud Messaging API, mở **Project settings → Cloud Messaging → Web Push certificates** và dùng khóa công khai trong `FIREBASE_WEB_PUSH_VAPID_KEY` của `.env`. Khởi động lại app học viên bằng script, mở **Lịch nhắc học → Thông báo trên thiết bị → Bật** rồi đồng ý cấp quyền. Khi đang mở app học viên, thông báo đến hạn hiện ngay trên giao diện. Script sinh cấu hình công khai cho service worker ngay trong thư mục Web của học viên. Git bỏ qua tệp phát sinh này. Khi triển khai, cung cấp cùng cấu hình công khai cho worker. [FCM Web](https://firebase.google.com/docs/cloud-messaging/web/get-started)
+
+Trên Android cần app Firebase và thiết bị có Google Play services. Trên iOS bật **Push Notifications** cho Runner trong Xcode và tải khóa APNs vào Firebase Console. Sau khi ký app, kiểm tra thông báo trên thiết bị thật. Mỗi lượt nhắc ghi một lần vào hộp thư. Máy chủ gửi qua Firebase Admin SDK khi thiết bị đã đăng ký và người dùng bật lịch. [FCM Flutter](https://firebase.google.com/docs/cloud-messaging/flutter/get-started)
 
 ### Cloudinary
 

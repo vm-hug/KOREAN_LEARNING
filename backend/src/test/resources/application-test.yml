@@ -1,0 +1,7 @@
+app:
+  firebase:
+    project-id: demo-korean-learning
+  media:
+    provider: local
+  phase3:
+    provider: demo

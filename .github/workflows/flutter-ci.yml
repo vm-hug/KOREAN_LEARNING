@@ -1,0 +1,38 @@
+name: Flutter CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [learner-app, admin-web]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.44.3'
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Analyze shared Flutter package
+        working-directory: packages/platform_client
+        run: |
+          flutter pub get
+          flutter analyze --no-pub
+      - run: dart format --output=none --set-exit-if-changed lib test ../../packages/platform_client/lib
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: >
+          flutter build web --no-pub
+          --dart-define=FIREBASE_PROJECT_ID=demo-korean-learning
+          --dart-define=AUTH_EMULATOR_HOST=127.0.0.1:9099

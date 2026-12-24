@@ -1,0 +1,12 @@
+# Maven và Java
+/target/
+/out/
+/logs/
+
+# Cấu hình IDE cục bộ
+/.idea/
+/.vscode/
+/.classpath
+/.project/
+/.settings/
+*.iml
