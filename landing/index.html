@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Học Hàn là ứng dụng học tiếng Hàn cho người Việt. Học từ vựng theo chủ đề, nghe phát âm và ôn flashcard TOPIK.">
+  <meta name="theme-color" content="#f7f8fc">
+  <link rel="icon" type="image/png" href="hoc-han-mark.png">
+  <title>Học Hàn · Học tiếng Hàn cho người Việt</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.65 system-ui, sans-serif;
+      color: #0f172a;
+      background: #f7f8fc;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: inherit; }
+    a:focus-visible { outline: 3px solid #2d4fe8; outline-offset: 4px; }
+    h1, h2, h3, p { margin: 0; }
+
+    .page {
+      width: min(100% - 32px, 960px);
+      margin-inline: auto;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+      flex-wrap: wrap;
+      padding-block: 18px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.2rem;
+      font-weight: 750;
+      text-decoration: none;
+    }
+
+    .brand img { object-fit: contain; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+    nav a { color: #334155; text-underline-offset: 4px; }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(132px, 220px);
+      align-items: center;
+      gap: 24px;
+      padding: clamp(24px, 6vw, 56px);
+      border: 1px solid #dbe4fc;
+      border-radius: 26px;
+      background: linear-gradient(130deg, #eef2ff, #fff 72%);
+    }
+
+    h1 {
+      max-width: 15ch;
+      color: #142658;
+      font-size: clamp(2rem, 1.35rem + 3vw, 3.5rem);
+      line-height: 1.14;
+      letter-spacing: -.035em;
+    }
+
+    .hero p { max-width: 47ch; margin-top: 18px; color: #334155; }
+    .hero img { width: 100%; height: auto; object-fit: contain; }
+    section + section { margin-top: 32px; }
+    h2 { font-size: clamp(1.25rem, 1rem + 1vw, 1.7rem); line-height: 1.3; }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      padding: 0;
+      margin: 14px 0 0;
+      list-style: none;
+    }
+
+    .features li, .deck {
+      padding: 19px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+    }
+
+    .features p, .deck p { margin-top: 6px; color: #475569; }
+
+    .deck {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .price { display: block; color: #2d4fe8; font-size: 1.25rem; white-space: nowrap; }
+    .price-caption { color: #475569; font-size: .875rem; }
+    footer { padding-block: 26px; color: #475569; font-size: .875rem; }
+
+    @media (max-width: 620px) {
+      .hero { grid-template-columns: 1fr; }
+      .hero img { width: min(44vw, 148px); grid-row: 1; }
+      .features { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page header">
+    <a class="brand" href="./">
+      <img src="hoc-han-mark.png" width="44" height="44" alt="">
+      Học Hàn
+    </a>
+    <nav aria-label="Nội dung trang">
+      <a href="#tinh-nang">Tính năng</a>
+      <a href="#topik">Bộ thẻ TOPIK</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="hero" aria-labelledby="gioi-thieu">
+      <div>
+        <h1 id="gioi-thieu">Học tiếng Hàn cho người Việt</h1>
+        <p>Làm quen với từ vựng theo chủ đề, nghe phát âm tiếng Hàn và ôn lại bằng flashcard. Học Hàn giúp bạn theo dõi mục tiêu học mỗi ngày.</p>
+      </div>
+      <img src="hoc-han-mark.png" width="220" height="220" alt="">
+    </section>
+
+    <section aria-labelledby="tinh-nang">
+      <h2 id="tinh-nang">Học và ôn tập</h2>
+      <ul class="features">
+        <li>
+          <h3>Từ vựng theo chủ đề</h3>
+          <p>Xem nghĩa tiếng Việt, phiên âm và câu ví dụ để hiểu cách dùng từ.</p>
+        </li>
+        <li>
+          <h3>Flashcard và phát âm</h3>
+          <p>Nghe từ tiếng Hàn rồi ôn lại theo lịch dựa trên mức độ ghi nhớ của bạn.</p>
+        </li>
+        <li>
+          <h3>Mục tiêu học mỗi ngày</h3>
+          <p>Đặt mục tiêu theo phút và theo dõi tiến độ ôn tập của mình.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="topik">
+      <h2 id="topik">Bộ thẻ TOPIK</h2>
+      <article class="deck">
+        <div>
+          <h3>TOPIK I Cốt lõi</h3>
+          <p>Từ vựng tiếng Hàn sơ cấp kèm nghĩa tiếng Việt và thẻ xem trước trong ứng dụng.</p>
+        </div>
+        <div>
+          <strong class="price">49.000 ₫</strong>
+          <span class="price-caption">Giá mẫu trong bản demo</span>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="page">
+    <p>Học Hàn là dự án đồ án. Các giao dịch trình diễn sử dụng môi trường VNPay Sandbox.</p>
+  </footer>
+</body>
+</html>
