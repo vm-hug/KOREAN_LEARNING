@@ -434,8 +434,9 @@ class _DeckDetailPageState extends State<DeckDetailPage> {
                                 existing: deck,
                               ) !=
                               null &&
-                          mounted)
+                          mounted) {
                         refresh();
+                      }
                     },
               child: const Text('Sửa bộ'),
             ),
@@ -452,8 +453,9 @@ class _DeckDetailPageState extends State<DeckDetailPage> {
                                 staff: staff,
                               ) !=
                               null &&
-                          mounted)
+                          mounted) {
                         refresh();
+                      }
                     },
             ),
           ],
@@ -497,8 +499,9 @@ class _DeckDetailPageState extends State<DeckDetailPage> {
                             context,
                             'Lưu trữ bộ thẻ này?',
                           ) ||
-                          !mounted)
+                          !mounted) {
                         return;
+                      }
                       await mutate(() async {
                         await widget.api.delete(path);
                         if (mounted) widget.goBack();
@@ -752,7 +755,7 @@ Future<Json?> addDeckCard(
                                   words,
                                   query: {'q': search.text.trim(), 'size': 12},
                                 );
-                                if (context.mounted)
+                                if (context.mounted) {
                                   redraw(() {
                                     found = jsonItems(res['items'])
                                         .where(
@@ -761,15 +764,19 @@ Future<Json?> addDeckCard(
                                               w['status'] == 'PUBLISHED',
                                         )
                                         .toList();
-                                    if (found.isEmpty)
+                                    if (found.isEmpty) {
                                       error = 'Không tìm thấy từ phù hợp.';
+                                    }
                                   });
+                                }
                               } catch (e) {
-                                if (context.mounted)
+                                if (context.mounted) {
                                   redraw(() => error = apiMessage(e));
+                                }
                               } finally {
-                                if (context.mounted)
+                                if (context.mounted) {
                                   redraw(() => loading = false);
+                                }
                               }
                             },
                     ),
@@ -794,7 +801,7 @@ Future<Json?> addDeckCard(
                               final selected = await api.get(
                                 '$words/${word['id']}',
                               );
-                              if (context.mounted)
+                              if (context.mounted) {
                                 redraw(() {
                                   detail = selected;
                                   meaning =
@@ -804,12 +811,15 @@ Future<Json?> addDeckCard(
                                           as String;
                                   found = [word];
                                 });
+                              }
                             } catch (e) {
-                              if (context.mounted)
+                              if (context.mounted) {
                                 redraw(() => error = apiMessage(e));
+                              }
                             } finally {
-                              if (context.mounted)
+                              if (context.mounted) {
                                 redraw(() => loading = false);
+                              }
                             }
                           },
                   ),
@@ -842,8 +852,9 @@ Future<Json?> addDeckCard(
           ),
         ),
         save: () {
-          if (!custom && (detail == null || meaning == null))
+          if (!custom && (detail == null || meaning == null)) {
             throw ClientFailure('Chọn từ và nghĩa muốn học.');
+          }
           return api.post('$deck/cards', {
             'direction': direction,
             'preview': preview,

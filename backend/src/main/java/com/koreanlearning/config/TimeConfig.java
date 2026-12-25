@@ -1,6 +1,7 @@
 package com.koreanlearning.config;
 
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -10,6 +11,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 class TimeConfig {
     @Bean
     Clock clock() {
-        return Clock.systemUTC();
+        // PostgreSQL stores timestamps at microsecond precision.
+        return Clock.tick(Clock.systemUTC(), Duration.ofNanos(1_000));
     }
 }

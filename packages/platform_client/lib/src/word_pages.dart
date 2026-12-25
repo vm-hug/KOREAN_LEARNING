@@ -104,10 +104,11 @@ class _VocabularyPageState extends State<VocabularyPage> {
           }),
         ),
       );
-      if (item != null && mounted)
+      if (item != null && mounted) {
         setState(
           () => categories = widget.api.getList('$learningApi/categories'),
         );
+      }
     } finally {
       name.dispose();
       slug.dispose();
@@ -128,8 +129,9 @@ class _VocabularyPageState extends State<VocabularyPage> {
           label: const Text('Thêm từ'),
           onPressed: () async {
             if (await editWord(context, widget.api, path, options) != null &&
-                mounted)
+                mounted) {
               refresh();
+            }
           },
         ),
         if (staff)
@@ -543,12 +545,14 @@ class _WordDetailState extends State<_WordDetail> {
                                       context,
                                       'Lưu trữ từ này?',
                                     ) ||
-                                    !mounted)
+                                    !mounted) {
                                   return;
+                                }
                                 await mutate(() async {
                                   await widget.api.delete(widget.itemPath);
-                                  if (context.mounted)
+                                  if (context.mounted) {
                                     Navigator.pop(context, true);
+                                  }
                                 });
                               },
                         child: const Text('Lưu trữ'),
@@ -662,8 +666,9 @@ Json _writeExample(List<String> pair) {
   final marked = pair.first.trim();
   final translation = pair.last.trim();
   final parts = marked.split('**');
-  if (parts.length == 1)
+  if (parts.length == 1) {
     return {'sentenceKo': marked, 'translationVi': translation};
+  }
   if (parts.length != 3 ||
       parts[1].trim().isEmpty ||
       marked.replaceAll('**', '').trim() != parts.join()) {
@@ -823,8 +828,9 @@ Future<void> addWordToDeck(
       ).where((d) => d['editable'] == true))
         d['id'] as String: d['title'] as String,
     };
-    if (decks.isEmpty)
+    if (decks.isEmpty) {
       throw ClientFailure('Tạo bộ thẻ trong mục Bộ thẻ rồi thêm từ này.');
+    }
     final meanings = {
       for (final m in jsonItems(word['meanings']))
         m['id'] as String: m['meaningVi'] as String,

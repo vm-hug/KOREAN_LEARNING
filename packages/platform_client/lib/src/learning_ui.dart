@@ -224,11 +224,12 @@ class _LearningDialogState extends State<LearningDialog> {
       final result = await widget.save();
       if (mounted) Navigator.pop(context, result ?? true);
     } catch (failure) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           busy = false;
           error = apiMessage(failure);
         });
+      }
     }
   }
 
@@ -412,7 +413,7 @@ Future<Json?> editLearningDeck(
                           maxWidth: 1400,
                           imageQuality: 85,
                         );
-                        if (file != null && context.mounted)
+                        if (file != null && context.mounted) {
                           redraw(() {
                             if (RegExp(
                               r'\.(png|jpe?g)$',
@@ -424,9 +425,11 @@ Future<Json?> editLearningDeck(
                               coverError = 'Chọn ảnh PNG hoặc JPEG.';
                             }
                           });
+                        }
                       } catch (error) {
-                        if (context.mounted)
+                        if (context.mounted) {
                           redraw(() => coverError = apiMessage(error));
+                        }
                       }
                     },
                   ),
