@@ -13,7 +13,8 @@ final class ReviewDtos {
     enum Period { DAY, WEEK, MONTH }
 
     record Card(UUID cardId, UUID deckId, String direction, String front, String back,
-                String exampleKo, String exampleVi, int version, State state, Instant dueAt) {}
+                String romanization, String exampleKo, String exampleVi,
+                Integer exampleHighlightStart, Integer exampleHighlightEnd, int version, State state, Instant dueAt) {}
     record Queue(List<Card> cards, long dueCount, long newCount, int newRemaining, UUID activeSessionId) {}
     record Start(UUID deckId, UUID mistakeCardId, Order order, @Min(1) @Max(50) Integer limit, String direction) {}
     record RatingInput(@NotNull UUID sessionId, @NotNull UUID cardId, @NotNull Rating rating, @NotNull UUID eventId,

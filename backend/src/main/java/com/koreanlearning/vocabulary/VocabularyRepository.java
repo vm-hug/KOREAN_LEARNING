@@ -21,6 +21,8 @@ class VocabularyRepository {
               AND (cast(:category AS uuid) IS NULL OR EXISTS (
                 SELECT 1 FROM word_categories wc WHERE wc.word_id = w.id AND wc.category_id = :category))
               AND (NOT :onlyFavorites OR f.word_id IS NOT NULL)
+              AND (NOT :onlySaved OR EXISTS (
+                SELECT 1 FROM saved_words s WHERE s.user_id = :user AND s.word_id = w.id))
               AND (:q = '' OR strpos(w.normalized_hangul, :q) > 0
                    OR strpos(lower(coalesce(w.lemma, '')), :q) > 0
                    OR strpos(lower(coalesce(w.romanization, '')), :q) > 0
@@ -58,7 +60,7 @@ class VocabularyRepository {
     }
 
     Page<Word> list(UUID actor, boolean staff, String q, String level, String pos, UUID category,
-                    boolean favorites, int page, int size) {
+                    boolean favorites, boolean saved, int page, int size) {
         long offset = Page.offset(page, size);
         String condition = staff ? "w.owner_id IS NULL"
                 : "(w.owner_id IS NULL OR w.owner_id = :user) AND w.status = 'PUBLISHED'";
@@ -70,17 +72,22 @@ class VocabularyRepository {
                                                 AND strpos(m.normalized_meaning, :q) > 0) THEN 2
                               ELSE 3 END,
                   w.normalized_hangul, w.id LIMIT :size OFFSET :offset
-                """), actor, q, level, pos, category, favorites)
+                """), actor, q, level, pos, category, favorites, saved)
                 .param("size", size).param("offset", offset).query(WORD).list();
-        long total = filters(jdbc.sql("SELECT count(*) " + where), actor, q, level, pos, category, favorites)
+        long total = filters(jdbc.sql("SELECT count(*) " + where), actor, q, level, pos, category, favorites, saved)
                 .query(Long.class).single();
         return new Page<>(items, page, size, total);
     }
 
     private JdbcClient.StatementSpec filters(JdbcClient.StatementSpec spec, UUID user, String q, String level,
-                                            String pos, UUID category, boolean favorites) {
+                                            String pos, UUID category, boolean favorites, boolean saved) {
         return spec.param("user", user).param("q", q).param("level", level).param("pos", pos)
-                .param("category", category).param("onlyFavorites", favorites);
+                .param("category", category).param("onlyFavorites", favorites).param("onlySaved", saved);
+    }
+
+    void rememberSavedWord(UUID user, UUID word) {
+        jdbc.sql("INSERT INTO saved_words (user_id, word_id) VALUES (:user, :word) ON CONFLICT DO NOTHING")
+                .param("user", user).param("word", word).update();
     }
 
     Optional<Word> find(UUID id, UUID user, boolean lock) {

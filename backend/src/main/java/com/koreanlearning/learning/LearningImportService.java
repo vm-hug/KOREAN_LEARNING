@@ -82,7 +82,7 @@ public class LearningImportService {
         }
         var saved=new ArrayList<SavedWord>();
         for (var word : words) {
-            var term=vocabulary.saveSuggestion(identity,word,includeRomanization);
+            var term=vocabulary.saveImportedSuggestion(identity,word,includeRomanization);
             UUID card=deckId == null ? null : decks.addImportedWord(identity,deckId,term.wordId(),term.meaningId(),target.reverse());
             var outcome=new SavedWord(term.wordId(),term.meaningId(),card);
             if (!saved.contains(outcome)) saved.add(outcome);

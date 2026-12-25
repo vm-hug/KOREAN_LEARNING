@@ -39,15 +39,16 @@ class VocabularyController {
     Page<Summary> words(@AuthenticationPrincipal FirebaseIdentity identity, @RequestParam(defaultValue = "") String q,
                         @RequestParam(required = false) Level level, @RequestParam(required = false) PartOfSpeech pos,
                         @RequestParam(required = false) UUID category, @RequestParam(defaultValue = "false") boolean favorites,
+                        @RequestParam(defaultValue = "false") boolean saved,
                         @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return words.list(identity, false, q, level, pos, category, favorites, page, size);
+        return words.list(identity, false, q, level, pos, category, favorites, saved, page, size);
     }
 
     @GetMapping("/admin/words")
     Page<Summary> adminWords(@AuthenticationPrincipal FirebaseIdentity identity, @RequestParam(defaultValue = "") String q,
                              @RequestParam(required = false) UUID category,
                              @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return words.list(identity, true, q, null, null, category, false, page, size);
+        return words.list(identity, true, q, null, null, category, false, false, page, size);
     }
 
     @GetMapping("/words/{id}")

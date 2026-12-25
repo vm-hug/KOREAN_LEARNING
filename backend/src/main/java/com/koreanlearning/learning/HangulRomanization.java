@@ -1,6 +1,6 @@
 package com.koreanlearning.learning;
 
-final class HangulRomanization {
+public final class HangulRomanization {
     private static final int FIRST = 0xAC00;
     private static final int LAST = 0xD7A3;
     private static final int VOWELS = 21;
@@ -31,7 +31,7 @@ final class HangulRomanization {
 
     private HangulRomanization() {}
 
-    static String syllables(String value) {
+    public static String syllables(String value) {
         if (value == null || value.isBlank()) return "";
         String normalized = WordSuggestion.normalize(value);
         var output = new StringBuilder();

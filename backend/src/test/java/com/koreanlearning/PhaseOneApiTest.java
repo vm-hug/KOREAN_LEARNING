@@ -244,6 +244,15 @@ class PhaseOneApiTest {
                 .andExpect(status().isOk()).andReturn().getResponse();
         assertThat(response.getContentAsByteArray()).isEqualTo(PNG);
         assertThat(read(get(learnerPath), "alice", 200).path("examples").get(0).path("highlightEnd").asInt()).isEqualTo(5);
+        String deck = createDeck("/api/v1/decks", "alice", "FREE");
+        read(body(post(deck + "/cards"), json.writeValueAsString(Map.of("wordId", id, "direction", "KO_VI"))), "alice", 201);
+        var session = read(body(post("/api/v1/study-sessions"), json.writeValueAsString(
+                Map.of("deckId", deck.substring(deck.lastIndexOf('/') + 1)))), "alice", 200);
+        var card = session.path("pending").get(0);
+        assertThat(card.path("romanization").asText()).isEqualTo("chaek-jang");
+        assertThat(card.path("exampleKo").asText()).isEqualTo("📚 책장에 넣어요.");
+        assertThat(card.path("exampleHighlightStart").asInt()).isEqualTo(3);
+        assertThat(card.path("exampleHighlightEnd").asInt()).isEqualTo(5);
     }
 
     @Test
@@ -471,6 +480,12 @@ class PhaseOneApiTest {
         read(body(post(scan + "/save"),save),"alice",409);
         read(delete(scan),"alice",204);
         read(get(scan),"alice",404);
+        String savedWords = "/api/v1/words?saved=true";
+        assertThat(read(get(savedWords), "alice", 200).path("items").findValuesAsText("id"))
+                .containsExactlyInAnyOrderElementsOf(saved.path("words").findValuesAsText("wordId"));
+        assertThat(read(get(savedWords), "bob", 200).path("items").isEmpty()).isTrue();
+        assertThat(read(get("/api/v1/words?q=ga-da"), "alice", 200).path("items").findValuesAsText("id"))
+                .contains(savedGo);
         assertThat(read(get("/api/v1/decks/" + deckId + "/cards"),"alice",200).size()).isEqualTo(2);
     }
 

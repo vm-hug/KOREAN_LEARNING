@@ -34,7 +34,7 @@ Các đường dẫn dưới đây dùng tiền tố `/api/v1`. Phân trang tr�
 | Phương thức và đường dẫn | Dữ liệu và quyền |
 | --- | --- |
 | `GET /categories` | Danh sách chủ đề |
-| `GET /words` | Tìm `q` tiếng Hàn hoặc tiếng Việt, lọc `level`, `pos`, `category`, `favorites` |
+| `GET /words` | Tìm `q` tiếng Hàn, phiên âm hoặc tiếng Việt, lọc `level`, `pos`, `category`, `favorites`, `saved` |
 | `GET /words/{id}` | Từ, từng nghĩa, ví dụ và chủ đề |
 | `POST /words` · `PATCH /words/{id}` · `DELETE /words/{id}` | Tạo, sửa, lưu trữ từ thuộc học viên |
 | `POST/DELETE /me/favorites/words/{id}` | Đánh dấu hoặc bỏ yêu thích |
@@ -69,7 +69,7 @@ Sau khi tạo bộ với `{"title":"Từ vựng hôm nay","level":"BEGINNER"}`, 
 | --- | --- |
 | `GET /review/queue` | Ưu tiên thẻ đến hạn rồi tới thẻ mới theo hạn mức. Có thể dùng `deckId` và `limit` |
 | `POST /study-sessions` | Có thể truyền `deckId`, `order`, `direction` hoặc `mistakeCardId`. Trả phiên đang mở nếu có |
-| `GET /study-sessions/{id}` · `POST /study-sessions/{id}/complete` | Nạp lại phiên hoặc hoàn tất và lấy tổng kết |
+| `GET /study-sessions/{id}` · `POST /study-sessions/{id}/complete` | Nạp lại phiên hoặc hoàn tất và lấy tổng kết. Thẻ đang chờ có `romanization` và tọa độ UTF-16 tùy chọn `exampleHighlightStart`, `exampleHighlightEnd` trong `exampleKo` |
 | `POST /reviews` | Gửi `sessionId`, `cardId`, `rating`, `eventId`, `baseVersion`, `durationMs` tùy chọn. Trả `dueAt`, trạng thái và phiên bản mới |
 | `GET /me/stats?period=WEEK` | `DAY`, `WEEK`, `MONTH` theo múi giờ hồ sơ |
 | `GET /me/mistakes` | Sổ lỗi có phân trang |
@@ -132,6 +132,8 @@ Các đường dẫn dùng tiền tố `/api/v1`. Gửi Firebase ID token của 
 Một bản quét mới từ văn bản có thể được gửi bằng `{"text":"학교에 갔어요.","history":true,"onDevice":false}`. Dùng `GET /scans/{id}` để xem trạng thái `PROCESSING`, `READY` hoặc `FAILED`. Mỗi lần sửa văn bản gửi revision đang thấy. HTTP 409 báo revision hoặc yêu cầu đã thay đổi. Khi đã có kết quả, mỗi candidate chứa đúng vùng `[startOffset,endOffset)` tính theo UTF-16. Có thể đặt `target` thành `{"newDeckTitle":"Từ bản quét","reverse":false}`, hoặc truyền `deckId` của bộ cá nhân đang sửa được. Bỏ `target` để chỉ lưu từ.
 
 Gợi ý có `surfaceRomanization` cho mặt chữ trong bản quét và `romanization` cho nguyên thể. Dấu gạch nối phân tách các âm tiết, dấu cách phân tách các từ. Khi lưu vào Kho từ, hệ thống lưu phiên âm nguyên thể và chỉ bổ sung phiên âm còn trống cho từ cá nhân trùng khớp. Các gợi ý của vùng bôi đen dùng cùng định dạng và tọa độ UTF-16 so với toàn văn.
+
+Từ lưu từ bản quét, Gia sư hoặc luồng nhập tệp xuất hiện trong `GET /words?saved=true` của chính học viên. Gắn lại cùng một từ giữ một mục Đã lưu kể cả khi dùng chung từ của catalog hoặc thêm vào nhiều bộ thẻ. Mục Đã lưu vẫn tồn tại sau khi xóa bản quét hoặc hội thoại. `GET /words` tiếp tục trả từ theo quyền và bộ lọc mặc định.
 
 Ví dụ mở hội thoại `{"title":"Ở nhà hàng","level":"BEGINNER","scenario":"RESTAURANT"}`. Các tình huống còn lại là `AIRPORT`, `FRIENDS`, `TEACHER`, `DECK_PRACTICE`. Hạn mức hết trả 429. Provider bị gián đoạn hoặc trả sai schema cho phép thử lại. Backend giữ tin nhắn đã gửi và chỉ chấp nhận trả lời khớp với lần xử lý hiện tại.
 

@@ -2,6 +2,7 @@ package com.koreanlearning.review;
 
 import static com.koreanlearning.review.ReviewDtos.*;
 
+import com.koreanlearning.learning.HangulRomanization;
 import com.koreanlearning.review.ReviewScheduler.Progress;
 import com.koreanlearning.review.ReviewScheduler.Rating;
 import com.koreanlearning.review.ReviewScheduler.State;
@@ -38,10 +39,19 @@ class ReviewRepository {
     record OfflinePack(UUID deck, int version, Instant issued, Instant expires) {}
     record Counts(long due, long fresh) {}
 
-    private static final RowMapper<Card> CARD = (rs,n) -> new Card(
-            rs.getObject("card_id",UUID.class),rs.getObject("deck_id",UUID.class),rs.getString("direction"),
-            rs.getString("front"),rs.getString("back"),rs.getString("example_ko"),rs.getString("example_vi"),
-            rs.getInt("version"),rs.getString("state")==null ? State.NEW : State.valueOf(rs.getString("state")),instant(rs,"due_at"));
+    private static final RowMapper<Card> CARD = (rs,n) -> {
+        String direction = rs.getString("direction"), front = rs.getString("front"), back = rs.getString("back");
+        String romanization = rs.getString("romanization");
+        if (romanization == null || romanization.isBlank()) {
+            String korean = direction.equals("KO_VI") ? front : back;
+            String reading = HangulRomanization.syllables(korean);
+            romanization = reading.equals(korean) ? null : reading;
+        }
+        return new Card(rs.getObject("card_id",UUID.class),rs.getObject("deck_id",UUID.class),direction,front,back,
+                romanization,rs.getString("review_example_ko"),rs.getString("review_example_vi"),
+                rs.getObject("example_highlight_start",Integer.class),rs.getObject("example_highlight_end",Integer.class),
+                rs.getInt("version"),rs.getString("state")==null ? State.NEW : State.valueOf(rs.getString("state")),instant(rs,"due_at"));
+    };
 
     private static final RowMapper<SessionRecord> SESSION = (rs,n) -> new SessionRecord(
             rs.getObject("id",UUID.class),rs.getObject("deck_id",UUID.class),rs.getString("mode"),

@@ -39,11 +39,11 @@ public class VocabularyService {
     }
 
     Page<Summary> list(FirebaseIdentity identity, boolean staff, String query, UserAccount.Level level,
-                       PartOfSpeech pos, UUID category, boolean favorites, int page, int size) {
+                       PartOfSpeech pos, UUID category, boolean favorites, boolean saved, int page, int size) {
         UserAccount actor = actor(identity, staff);
         if (query.length() > 120) throw invalid("Từ khóa tối đa 120 ký tự.");
         var result = repo.list(actor.id(), staff, normalized(query), level == null ? "" : level.name(),
-                pos == null ? "" : pos.name(), category, favorites, page, size);
+                pos == null ? "" : pos.name(), category, favorites, saved, page, size);
         return new Page<>(result.items().stream().map(w -> w.summary(editable(actor, w, staff))).toList(),
                 result.page(), result.size(), result.total());
     }
@@ -177,12 +177,18 @@ public class VocabularyService {
 
     @Transactional
     public WordLink saveSuggestion(FirebaseIdentity identity, WordSuggestion input) {
-        return saveSuggestion(identity, input, false);
+        return saveSuggestion(users.active(identity), input, false);
     }
 
     @Transactional
-    public WordLink saveSuggestion(FirebaseIdentity identity, WordSuggestion input, boolean includeRomanization) {
+    public WordLink saveImportedSuggestion(FirebaseIdentity identity, WordSuggestion input, boolean includeRomanization) {
         var actor = users.active(identity);
+        var link = saveSuggestion(actor, input, includeRomanization);
+        repo.rememberSavedWord(actor.id(), link.wordId());
+        return link;
+    }
+
+    private WordLink saveSuggestion(UserAccount actor, WordSuggestion input, boolean includeRomanization) {
         var word = input.checked();
         String term = normalized(word.lemma()), meaning = normalized(word.meaningVi());
         String romanization = includeRomanization ? word.romanization() : "";
