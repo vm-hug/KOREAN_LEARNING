@@ -34,7 +34,8 @@ class ReviewRepository {
             """;
 
     record SessionRecord(UUID id, UUID deck, String mode, Instant started, Instant ended, int size) {}
-    record ReviewEvent(Result result, UUID session, Rating rating, int previousVersion) {}
+    record ReviewEvent(Result result, UUID session, Rating rating, int previousVersion, Instant clientCreatedAt) {}
+    record OfflinePack(UUID deck, int version, Instant issued, Instant expires) {}
     record Counts(long due, long fresh) {}
 
     private static final RowMapper<Card> CARD = (rs,n) -> new Card(
@@ -106,6 +107,34 @@ class ReviewRepository {
                 .query(UUID.class).single();
     }
 
+    UUID startOffline(UUID user, UUID deck, Instant now, int version, Instant expires) {
+        UUID session=jdbc.sql("""
+                INSERT INTO study_sessions(user_id,deck_id,mode,started_at,ended_at)
+                VALUES (:user,:deck,'OFFLINE',:time,:time) RETURNING id
+                """).param("user",user).param("deck",deck).param("time",utc(now)).query(UUID.class).single();
+        jdbc.sql("""
+                INSERT INTO offline_review_packs(session_id,deck_version,expires_at)
+                VALUES (:id,:version,:expires)
+                """).param("id",session).param("version",version).param("expires",utc(expires)).update();
+        return session;
+    }
+
+    Optional<OfflinePack> offlinePack(UUID user, UUID id) {
+        return jdbc.sql("""
+                SELECT s.deck_id,s.started_at,p.deck_version,p.expires_at
+                FROM offline_review_packs p JOIN study_sessions s ON s.id=p.session_id
+                WHERE s.user_id=:user AND p.session_id=:id
+                """).param("user",user).param("id",id).query((rs,n) ->
+                new OfflinePack(rs.getObject("deck_id",UUID.class),rs.getInt("deck_version"),
+                        instant(rs,"started_at"),instant(rs,"expires_at"))).optional();
+    }
+
+    Optional<Integer> offlineBaseVersion(UUID pack, UUID card) {
+        return jdbc.sql("""
+                SELECT progress_version FROM study_session_cards WHERE session_id=:pack AND card_id=:card
+                """).param("pack",pack).param("card",card).query(Integer.class).optional();
+    }
+
     void addCards(UUID session, List<Card> cards) {
         for (int position=0; position<cards.size(); position++) {
             Card card = cards.get(position);
@@ -120,7 +149,7 @@ class ReviewRepository {
     Optional<SessionRecord> session(UUID user, UUID id) {
         return jdbc.sql("""
                 SELECT s.*,(SELECT count(*) FROM study_session_cards c WHERE c.session_id=s.id) AS size
-                FROM study_sessions s WHERE s.user_id=:user AND s.id=:id
+                FROM study_sessions s WHERE s.user_id=:user AND s.id=:id AND s.mode<>'OFFLINE'
                 """).param("user",user).param("id",id).query(SESSION).optional();
     }
 
@@ -166,7 +195,7 @@ class ReviewRepository {
                         new Result(event,rs.getObject("card_id",UUID.class),State.valueOf(rs.getString("next_state")),
                                    instant(rs,"next_due_at"),rs.getInt("next_interval_days"),rs.getInt("next_version")),
                         rs.getObject("session_id",UUID.class),Rating.valueOf(rs.getString("rating")),
-                        rs.getInt("previous_version"))).optional();
+                        rs.getInt("previous_version"),instant(rs,"client_created_at"))).optional();
     }
 
     boolean alreadyRated(UUID session, UUID card) {
@@ -181,16 +210,22 @@ class ReviewRepository {
     }
 
     void log(UUID user, RatingInput input, Progress previous, Progress next, Instant now, long duration) {
+        log(user,input,previous,next,now,duration,null);
+    }
+
+    void log(UUID user, RatingInput input, Progress previous, Progress next, Instant now, long duration,
+             Instant clientCreatedAt) {
         jdbc.sql("""
                 INSERT INTO review_logs(event_id,user_id,card_id,session_id,rating,previous_due_at,next_due_at,reviewed_at,
-                                        duration_ms,algorithm_version,previous_version,next_version,next_state,next_interval_days)
+                                        duration_ms,algorithm_version,previous_version,next_version,next_state,next_interval_days,client_created_at)
                 VALUES (:event,:user,:card,:session,:rating,:previous,:next,:now,:duration,:algorithm,
-                        :beforeVersion,:afterVersion,:state,:interval)
+                        :beforeVersion,:afterVersion,:state,:interval,:clientCreated)
                 """).param("event",input.eventId()).param("user",user).param("card",input.cardId())
                 .param("session",input.sessionId()).param("rating",input.rating().name()).param("previous",utc(previous.due()))
                 .param("next",utc(next.due())).param("now",utc(now)).param("duration",duration)
                 .param("algorithm",ReviewScheduler.VERSION).param("beforeVersion",previous.version())
                 .param("afterVersion",next.version()).param("state",next.state().name()).param("interval",next.interval())
+                .param("clientCreated",utc(clientCreatedAt))
                 .update();
     }
 

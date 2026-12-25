@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api_client.dart';
+import 'app_theme.dart';
+import 'shared/widgets/seoul_widgets.dart';
 import 'learning_ui.dart';
+import 'money.dart';
 
 class DeckLibraryPage extends StatefulWidget {
   const DeckLibraryPage({
@@ -166,14 +169,42 @@ class _DeckLibraryPageState extends State<DeckLibraryPage> {
                             : Icons.style_outlined,
                       ),
                       title: Text(deck['title'] as String),
-                      subtitle: Text(
-                        [
-                          '${deck['cardCount']} thẻ',
-                          learningLevels[deck['level']],
-                          if (staff) publicationLabels[deck['status']],
-                          if (deck['accessType'] == 'PAID') 'Trả phí · xem thử',
-                          if (!staff && deck['saved'] == true) 'Đã lưu',
-                        ].whereType<String>().join(' · '),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (staff || deck['accessType'] == 'PAID' || catalog)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: SeoulPill(
+                                staff
+                                    ? publicationLabels[deck['status']] ?? ''
+                                    : deck['accessType'] == 'PAID'
+                                    ? (deck['purchased'] == true
+                                          ? 'Đã mua'
+                                          : 'Premium')
+                                    : 'Miễn phí',
+                                status: staff
+                                    ? deck['status'] as String?
+                                    : deck['accessType'] == 'PAID'
+                                    ? 'PREMIUM'
+                                    : 'FREE',
+                              ),
+                            ),
+                          Text(
+                            [
+                              '${deck['cardCount']} thẻ',
+                              learningLevels[deck['level']],
+                              if (deck['offer'] case final Json offer
+                                  when !staff && deck['purchased'] != true)
+                                moneyMinor(
+                                  offer['priceMinor'] as int,
+                                  offer['currency'] as String,
+                                ),
+                              if (!staff && deck['saved'] == true) 'Đã lưu',
+                            ].whereType<String>().join(' · '),
+                          ),
+                        ],
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => openDeck(deck['id'] as String),
@@ -203,6 +234,9 @@ class DeckDetailPage extends StatefulWidget {
     this.staffRole,
     this.startStudy,
     this.openCopy,
+    this.openPurchase,
+    this.openOffline,
+    this.exportPdf,
   });
   final PlatformClient api;
   final String id;
@@ -210,6 +244,9 @@ class DeckDetailPage extends StatefulWidget {
   final String? staffRole;
   final void Function(String order, String? direction)? startStudy;
   final ValueChanged<String>? openCopy;
+  final Future<void> Function(String)? openPurchase;
+  final ValueChanged<String>? openOffline;
+  final Future<void> Function(BuildContext)? exportPdf;
   @override
   State<DeckDetailPage> createState() => _DeckDetailPageState();
 }
@@ -342,6 +379,19 @@ class _DeckDetailPageState extends State<DeckDetailPage> {
                 }
               }),
             ),
+          if (!staff &&
+              deck['canStudy'] != true &&
+              widget.openPurchase != null &&
+              deck['offer'] != null)
+            FilledButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => mutate(() => widget.openPurchase!(widget.id)),
+              icon: const Icon(Icons.lock_open_outlined),
+              label: Text(
+                'Mua bộ thẻ · ${moneyMinor((deck['offer'] as Json)['priceMinor'] as int, (deck['offer'] as Json)['currency'] as String)}',
+              ),
+            ),
           if (widget.startStudy != null &&
               deck['canStudy'] == true &&
               cards.isNotEmpty)
@@ -349,6 +399,27 @@ class _DeckDetailPageState extends State<DeckDetailPage> {
               onPressed: studyOptions,
               icon: const Icon(Icons.play_arrow),
               label: const Text('Học bộ này'),
+            ),
+          if (widget.openOffline != null &&
+              deck['canStudy'] == true &&
+              (deck['owner'] == true ||
+                  deck['allowCopy'] == true ||
+                  deck['purchased'] == true))
+            OutlinedButton.icon(
+              onPressed: () => widget.openOffline!(deck['title'] as String),
+              icon: const Icon(Icons.download_outlined),
+              label: const Text('Tải để ôn offline'),
+            ),
+          if (widget.exportPdf != null &&
+              deck['canStudy'] == true &&
+              (deck['owner'] == true || deck['canCopy'] == true) &&
+              cards.isNotEmpty)
+            Builder(
+              builder: (button) => OutlinedButton.icon(
+                onPressed: () => widget.exportPdf!(button),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: const Text('Xuất PDF từ vựng'),
+              ),
             ),
           if (isEditable) ...[
             OutlinedButton(
@@ -465,12 +536,32 @@ class _DeckDetailPageState extends State<DeckDetailPage> {
               if (staff) publicationLabels[deck['status']],
               if (staff && deck['visibility'] == 'PUBLIC')
                 'Chia sẻ qua liên kết',
-              if (deck['accessType'] == 'PAID') 'Trả phí',
+              if (deck['accessType'] == 'PAID')
+                deck['purchased'] == true ? 'Đã mua' : 'Trả phí',
             ].whereType<String>().join(' · '),
           ),
           const SizedBox(height: 12),
           if (!staff && deck['canStudy'] != true)
-            const Text('Các thẻ dưới đây được mở để xem thử.'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SeoulPanel(
+                color: seoulPremiumSoft,
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.lock_outline, color: seoulPremium),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Xem thử ${cards.length} / ${deck['cardCount']} thẻ. Mua bộ để mở toàn bộ thẻ và các bài luyện.',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (cards.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),

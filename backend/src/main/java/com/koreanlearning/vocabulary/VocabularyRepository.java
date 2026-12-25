@@ -37,7 +37,8 @@ class VocabularyRepository {
             """;
 
     record Word(UUID id, UUID ownerId, UUID authorId, String hangul, String lemma, PartOfSpeech pos, Level level,
-                String romanization, String note, String primaryMeaning, Publication status, int version, boolean favorite) {
+                String romanization, String note, String primaryMeaning, Publication status, int version,
+                boolean favorite, UUID illustrationMediaId) {
         Summary summary(boolean editable) {
             return new Summary(id, hangul, lemma, pos, level, primaryMeaning, ownerId != null, favorite, status, editable);
         }
@@ -48,7 +49,7 @@ class VocabularyRepository {
             rs.getString("hangul"), rs.getString("lemma"), PartOfSpeech.valueOf(rs.getString("pos")),
             Level.valueOf(rs.getString("level")), rs.getString("romanization"), rs.getString("note"),
             rs.getString("primary_meaning"), Publication.valueOf(rs.getString("status")), rs.getInt("version"),
-            rs.getBoolean("favorite"));
+            rs.getBoolean("favorite"), rs.getObject("illustration_media_id", UUID.class));
 
     private final JdbcClient jdbc;
 
@@ -87,13 +88,17 @@ class VocabularyRepository {
                 .param("id", id).param("user", user).query(WORD).optional();
     }
 
-    Optional<VocabularyService.WordLink> exactMeaning(UUID user, String term, String meaning) {
+    Optional<VocabularyService.WordLink> exactMeaning(UUID user, String term, String meaning,
+                                                      boolean needsRomanization) {
         return jdbc.sql("""
                 SELECT w.id,m.id FROM words w JOIN word_meanings m ON m.word_id=w.id AND m.active
-                WHERE (w.owner_id IS NULL OR w.owner_id=:user) AND w.status='PUBLISHED'
+                WHERE (w.owner_id=:user OR (w.owner_id IS NULL AND
+                       (NOT :needs_romanization OR nullif(btrim(w.romanization),'') IS NOT NULL)))
+                    AND w.status='PUBLISHED'
                     AND w.normalized_hangul=:term AND m.normalized_meaning=:meaning
                 ORDER BY w.owner_id NULLS FIRST,w.id LIMIT 1 FOR SHARE OF w,m
                 """).param("user",user).param("term",term).param("meaning",meaning)
+                .param("needs_romanization", needsRomanization)
                 .query((rs,n) -> new VocabularyService.WordLink(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class))).optional();
     }
 
@@ -141,6 +146,15 @@ class VocabularyRepository {
                 .param("id", id).param("status", status.name()).update();
     }
 
+    void fillRomanization(UUID owner, UUID word, String romanization) {
+        if (romanization == null || romanization.isBlank()) return;
+        jdbc.sql("""
+                UPDATE words SET romanization = :romanization, version = version + 1, updated_at = now()
+                WHERE id = :word AND owner_id = :owner AND status = 'PUBLISHED'
+                  AND (romanization IS NULL OR btrim(romanization) = '')
+                """).param("word", word).param("owner", owner).param("romanization", romanization).update();
+    }
+
     void replaceMeanings(UUID id, List<String> meanings) {
         jdbc.sql("UPDATE word_meanings SET active = false WHERE word_id = :id").param("id", id).update();
         for (int i = 0; i < meanings.size(); i++) {
@@ -160,10 +174,11 @@ class VocabularyRepository {
         for (int i = 0; i < examples.size(); i++) {
             Example example = examples.get(i);
             jdbc.sql("""
-                    INSERT INTO word_examples(word_id, sentence_ko, translation_vi, sort_order)
-                    VALUES (:id, :ko, :vi, :idx)
+                    INSERT INTO word_examples(word_id, sentence_ko, translation_vi, sort_order, highlight_start, highlight_end)
+                    VALUES (:id, :ko, :vi, :idx, :start, :end)
                     """).param("id", id).param("ko", VocabularyService.optionalText(example.sentenceKo()))
-                    .param("vi", VocabularyService.optionalText(example.translationVi())).param("idx", i).update();
+                    .param("vi", VocabularyService.optionalText(example.translationVi())).param("idx", i)
+                    .param("start", example.highlightStart()).param("end", example.highlightEnd()).update();
         }
     }
 
@@ -181,8 +196,17 @@ class VocabularyRepository {
     }
 
     List<Example> examples(UUID id) {
-        return jdbc.sql("SELECT sentence_ko,translation_vi FROM word_examples WHERE word_id = :id ORDER BY sort_order,id")
-                .param("id", id).query((rs, n) -> new Example(rs.getString(1), rs.getString(2))).list();
+        return jdbc.sql("""
+                SELECT sentence_ko,translation_vi,highlight_start,highlight_end
+                FROM word_examples WHERE word_id=:id ORDER BY sort_order,id
+                """).param("id", id).query((rs, n) -> new Example(rs.getString(1), rs.getString(2),
+                rs.getObject(3, Integer.class), rs.getObject(4, Integer.class))).list();
+    }
+
+    void updateIllustration(UUID wordId, UUID mediaId) {
+        jdbc.sql("""
+                UPDATE words SET illustration_media_id=:media, version=version+1, updated_at=now() WHERE id=:word
+                """).param("word", wordId).param("media", mediaId).update();
     }
 
     List<UUID> categoriesFor(UUID id) {

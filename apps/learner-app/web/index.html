@@ -19,6 +19,7 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Học Hàn">
+  <meta name="theme-color" content="#F7F8FC">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -32,7 +33,7 @@
   <title>Học Hàn</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body>
+<body style="margin: 0; background: #F7F8FC">
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -41,6 +42,22 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register(new URL('offline-worker.js', document.baseURI))
+        .then(() => navigator.serviceWorker.ready)
+        .then((registration) => {
+          const recorded = new Set();
+          const observer = new PerformanceObserver((list) => {
+            const resources = list.getEntries().map(entry => entry.name)
+              .filter(url => !recorded.has(url));
+            resources.forEach(url => recorded.add(url));
+            registration.active?.postMessage({staticResources: resources});
+          });
+          observer.observe({type: 'resource', buffered: true});
+        }).catch(() => {});
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

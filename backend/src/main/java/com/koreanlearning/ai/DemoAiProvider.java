@@ -16,6 +16,8 @@ final class DemoAiProvider implements AiProvider {
     private static final String RESTAURANT = "물 주세요.";
     private static final WordSuggestion SCHOOL = new WordSuggestion("학교", "학교", "NOUN", "trường học",
             SAMPLE, "Tôi đã đến trường.");
+    private static final WordSuggestion SCHOOL_LOCATION = new WordSuggestion("학교에", "학교", "PHRASE",
+            "đến trường", SAMPLE, "Tôi đã đến trường.");
     private static final WordSuggestion GO = new WordSuggestion("갔어요", "가다", "VERB", "đi",
             SAMPLE, "Tôi đã đến trường.");
     private static final WordSuggestion WATER = new WordSuggestion("물", "물", "NOUN", "nước",
@@ -23,6 +25,7 @@ final class DemoAiProvider implements AiProvider {
     private static final WordSuggestion PLEASE = new WordSuggestion("주세요", "주다", "VERB", "xin hãy cho",
             RESTAURANT, "Cho tôi nước với ạ.");
     private static final List<WordSuggestion> WORDS = List.of(SCHOOL, GO, WATER, PLEASE);
+    private static final List<WordSuggestion> SELECTION_WORDS = List.of(SCHOOL, SCHOOL_LOCATION, GO, WATER, PLEASE);
 
     private final ObjectMapper json;
 
@@ -46,12 +49,10 @@ final class DemoAiProvider implements AiProvider {
             case ANALYZE_TEXT -> analyze(data.path("text").asText());
             case SELECT_PHRASE -> {
                 String surface = data.path("selection").asText();
-                if (surface.equals("학교에")) {
-                    yield new WordSuggestion(surface, "학교", "PHRASE", "đến trường", SAMPLE, "Tôi đã đến trường.");
-                }
-                yield WORDS.stream().filter(word -> word.surface().equals(surface)).findFirst()
+                yield SELECTION_WORDS.stream().filter(word -> word.surface().equals(surface)).findFirst()
                         .orElseThrow(DemoAiProvider::unknownDemoText);
             }
+            case SELECT_TERMS -> Map.of("tokens", tokens(data.path("selection").asText(), SELECTION_WORDS));
             case TUTOR_CHAT -> Map.of(
                     "reply", "Ví dụ mẫu: 물 주세요. (Cho tôi nước với ạ.) Dùng 주세요 sau danh từ để nhờ đưa một món đồ một cách lịch sự.",
                     "suggestions", List.of(WATER, PLEASE));
@@ -70,17 +71,21 @@ final class DemoAiProvider implements AiProvider {
     }
 
     private Object analyze(String text) {
-        List<Map<String, Object>> tokens = new ArrayList<>();
-        for (var word : WORDS) {
-            int start = text.indexOf(word.surface());
-            if (start >= 0) tokens.add(Map.of("word", word, "startOffset", start,
-                    "endOffset", start + word.surface().length()));
-        }
         var translations = new ArrayList<String>();
         if (text.contains(SAMPLE)) translations.add("Tôi đã đến trường.");
         if (text.contains(RESTAURANT)) translations.add("Cho tôi nước với ạ.");
         if (translations.isEmpty()) throw unknownDemoText();
-        return Map.of("translationVi", String.join("\n", translations), "tokens", tokens);
+        return Map.of("translationVi", String.join("\n", translations), "tokens", tokens(text, WORDS));
+    }
+
+    private List<Map<String, Object>> tokens(String text, List<WordSuggestion> words) {
+        List<Map<String, Object>> tokens = new ArrayList<>();
+        for (var word : words) {
+            int start = text.indexOf(word.surface());
+            if (start >= 0) tokens.add(Map.of("word", word, "startOffset", start,
+                    "endOffset", start + word.surface().length()));
+        }
+        return tokens;
     }
 
     private static ApiFailure unknownDemoText() {

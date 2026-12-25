@@ -128,67 +128,84 @@ class AssistantHub extends StatelessWidget {
 Future<Json?> chooseImportTarget(
   BuildContext context,
   PlatformClient api,
-  int count,
-) async {
-  final title = TextEditingController();
+  int count, {
+  bool allowNew = true,
+}) async {
+  final decks = await api.get('$learningApi/decks', query: {'size': 100});
+  if (!context.mounted) return null;
+  final destination = _ImportDestination(decks, allowNew: allowNew);
+  final route = DialogRoute<Json>(
+    context: context,
+    builder: (_) => LearningDialog(
+      title: 'Lưu $count từ',
+      fields: destination.fields(),
+      save: () async => destination.value,
+    ),
+  );
   try {
-    final decks = await api.get('$learningApi/decks', query: {'size': 100});
-    if (!context.mounted) return null;
-    final choices = {
-      'words': 'Chỉ lưu vào kho từ',
-      'new': 'Tạo bộ thẻ mới',
-      for (final deck in jsonItems(
-        decks['items'],
-      ).where((deck) => deck['editable'] == true))
-        deck['id'] as String: deck['title'] as String,
-    };
-    var selected = 'words';
-    var reverse = false;
-    return await showDialog<Json>(
-      context: context,
-      builder: (context) => LearningDialog(
-        title: 'Lưu $count từ',
-        fields: StatefulBuilder(
-          builder: (context, redraw) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LearningChoice(
-                label: 'Lưu vào',
-                options: choices,
-                value: selected,
-                change: (value) => redraw(() => selected = value!),
-              ),
-              if (selected == 'new') ...[
-                const SizedBox(height: 10),
-                learningInput(
-                  'Tên bộ thẻ mới',
-                  title,
-                  required: true,
-                  maxLength: 100,
-                ),
-              ],
-              if (selected != 'words') ...[
-                const SizedBox(height: 8),
-                LearningChoice(
-                  label: 'Chiều học',
-                  options: cardDirections,
-                  value: reverse ? 'VI_KO' : 'KO_VI',
-                  change: (value) => redraw(() => reverse = value == 'VI_KO'),
-                ),
-              ],
-            ],
-          ),
-        ),
-        save: () async => <String, dynamic>{
-          if (selected != 'words' && selected != 'new') 'deckId': selected,
-          if (selected == 'new') 'newDeckTitle': title.text.trim(),
-          'reverse': reverse,
-        },
-      ),
-    );
+    return await Navigator.of(context, rootNavigator: true).push(route);
   } finally {
-    title.dispose();
+    await route.completed;
+    destination.dispose();
   }
+}
+
+class _ImportDestination {
+  _ImportDestination(Json decks, {bool allowNew = true})
+    : choices = {
+        'words': 'Chỉ lưu vào Kho từ',
+        if (allowNew) 'new': 'Tạo bộ thẻ mới',
+        for (final deck in jsonItems(decks['items']))
+          if (deck['editable'] == true)
+            deck['id'] as String: deck['title'] as String,
+      };
+
+  final Map<String, String> choices;
+  final title = TextEditingController();
+  String selected = 'words';
+  bool reverse = false;
+
+  Json get value => {
+    if (selected != 'words' && selected != 'new') 'deckId': selected,
+    if (selected == 'new') 'newDeckTitle': title.text.trim(),
+    'reverse': reverse,
+  };
+
+  void dispose() => title.dispose();
+
+  Widget fields() => StatefulBuilder(
+    builder: (context, redraw) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LearningChoice(
+          label: 'Lưu vào',
+          options: choices,
+          value: selected,
+          change: (value) {
+            if (value != null) redraw(() => selected = value);
+          },
+        ),
+        if (selected == 'new') ...[
+          const SizedBox(height: 10),
+          learningInput(
+            'Tên bộ thẻ mới',
+            title,
+            required: true,
+            maxLength: 100,
+          ),
+        ],
+        if (selected != 'words') ...[
+          const SizedBox(height: 8),
+          LearningChoice(
+            label: 'Chiều học',
+            options: cardDirections,
+            value: reverse ? 'VI_KO' : 'KO_VI',
+            change: (value) => redraw(() => reverse = value == 'VI_KO'),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 void showImported(BuildContext context, Json result) {
@@ -207,56 +224,98 @@ void showImported(BuildContext context, Json result) {
   );
 }
 
-Future<Json?> reviewSuggestion(BuildContext context, Json word) async {
-  final lemma = TextEditingController(text: word['lemma'] as String?);
+Future<Json?> reviewSuggestion(
+  BuildContext context,
+  Json word, {
+  Json? reading,
+  Json? decks,
+  Future<Json> Function(Json word, Json target)? saveWord,
+}) async {
+  final surface = word['surface'] as String;
+  final originalLemma = (word['lemma'] as String?)?.trim();
+  final lemma = TextEditingController(
+    text: originalLemma == null || originalLemma.isEmpty
+        ? surface
+        : originalLemma,
+  );
   final meaning = TextEditingController(text: word['meaningVi'] as String?);
   final korean = TextEditingController(text: word['exampleKo'] as String?);
   final vietnamese = TextEditingController(text: word['exampleVi'] as String?);
+  final destination = saveWord == null ? null : _ImportDestination(decks ?? {});
+  final initialLemma = lemma.text;
   var pos = word['pos'] as String? ?? 'OTHER';
-  try {
-    return await showDialog<Json>(
-      context: context,
-      builder: (context) => LearningDialog(
-        title: 'Xác nhận từ ${word['surface']}',
-        fields: StatefulBuilder(
-          builder: (context, redraw) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              learningInput(
-                'Nguyên thể',
-                lemma,
-                required: true,
-                maxLength: 100,
+  final route = DialogRoute<Json>(
+    context: context,
+    builder: (_) => LearningDialog(
+      title: 'Xác nhận từ $surface',
+      fields: StatefulBuilder(
+        builder: (context, redraw) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if ((reading?['surfaceRomanization'] as String? ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  'Phiên âm trong câu: ${reading!['surfaceRomanization']}',
+                ),
               ),
-              learningInput(
-                'Nghĩa tiếng Việt',
-                meaning,
-                required: true,
-                maxLength: 240,
+            learningInput('Nguyên thể', lemma, required: true, maxLength: 100),
+            if (reading != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ValueListenableBuilder(
+                  valueListenable: lemma,
+                  builder: (context, value, _) => Text(
+                    value.text.trim() == initialLemma
+                        ? 'Phiên âm nguyên thể: ${reading['romanization']}'
+                        : 'Phiên âm sẽ cập nhật khi lưu nguyên thể mới.',
+                  ),
+                ),
               ),
-              LearningChoice(
-                label: 'Từ loại',
-                options: wordParts,
-                value: pos,
-                change: (value) => redraw(() => pos = value!),
-              ),
-              const SizedBox(height: 8),
-              learningInput('Ví dụ tiếng Hàn', korean, maxLength: 250),
-              learningInput('Dịch ví dụ', vietnamese, maxLength: 250),
+            learningInput(
+              'Nghĩa tiếng Việt',
+              meaning,
+              required: true,
+              maxLength: 240,
+            ),
+            if (destination != null) ...[
+              destination.fields(),
+              const SizedBox(height: 10),
             ],
-          ),
+            LearningChoice(
+              label: 'Từ loại',
+              options: basicWordParts,
+              value: pos,
+              change: (value) {
+                if (value != null) redraw(() => pos = value);
+              },
+            ),
+            const SizedBox(height: 8),
+            learningInput('Ví dụ tiếng Hàn', korean, maxLength: 250),
+            learningInput('Dịch ví dụ', vietnamese, maxLength: 250),
+          ],
         ),
-        save: () async => {
-          'surface': word['surface'],
+      ),
+      save: () async {
+        final reviewed = <String, dynamic>{
+          'surface': surface,
           'lemma': lemma.text.trim(),
           'meaningVi': meaning.text.trim(),
           'pos': pos,
           'exampleKo': korean.text.trim(),
           'exampleVi': vietnamese.text.trim(),
-        },
-      ),
-    );
+        };
+        return saveWord == null
+            ? reviewed
+            : saveWord(reviewed, destination!.value);
+      },
+    ),
+  );
+  try {
+    return await Navigator.of(context, rootNavigator: true).push(route);
   } finally {
+    await route.completed;
+    destination?.dispose();
     for (final controller in [lemma, meaning, korean, vietnamese]) {
       controller.dispose();
     }

@@ -264,25 +264,38 @@ class _TutorChatPageState extends State<TutorChatPage> {
     }
   }
 
-  Future<void> saveWord(Json message, int index, Json word) async {
+  Future<void> saveWord(
+    Json message,
+    int index,
+    Json word,
+    Json? reading,
+  ) async {
     await learningAction(context, () async {
-      final reviewed = await reviewSuggestion(context, word);
-      if (reviewed == null || !mounted) return;
-      final target = await chooseImportTarget(context, widget.api, 1);
-      if (target == null || !mounted) return;
-      final signature = "${message['id']}/$index/$reviewed/$target";
-      if (signature != wordImportSignature) {
-        wordImportSignature = signature;
-        wordImportRequest = assistantRequestId();
-      }
-      final saved = await widget.api
-          .post('$path/messages/${message['id']}/save', {
+      final decks = await widget.api.get(
+        '$learningApi/decks',
+        query: {'size': 100},
+      );
+      if (!mounted) return;
+      final saved = await reviewSuggestion(
+        context,
+        word,
+        reading: reading,
+        decks: decks,
+        saveWord: (reviewed, target) {
+          final signature = "${message['id']}/$index/$reviewed/$target";
+          if (signature != wordImportSignature) {
+            wordImportSignature = signature;
+            wordImportRequest = assistantRequestId();
+          }
+          return widget.api.post('$path/messages/${message['id']}/save', {
             'requestId': wordImportRequest,
             'index': index,
             'edited': reviewed,
             'target': target,
           });
-      if (mounted) showImported(context, saved);
+        },
+      );
+      if (mounted && saved != null) showImported(context, saved);
     });
   }
 
@@ -459,16 +472,20 @@ class _TutorChatPageState extends State<TutorChatPage> {
   }
 
   Widget chatBubble(Json message) {
+    final colors = Theme.of(context).colorScheme;
     final isUser = message['role'] == 'USER';
     final suggestions = jsonItems(message['suggestions']);
+    final readings = jsonItems(message['suggestionReadings']);
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
-        child: Card(
-          color: isUser ? Theme.of(context).colorScheme.primaryContainer : null,
-          child: Padding(
-            padding: const EdgeInsets.all(13),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: SeoulPanel(
+            color: isUser ? colors.primaryContainer : colors.surface,
+            radius: isUser ? 22 : 18,
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -479,9 +496,11 @@ class _TutorChatPageState extends State<TutorChatPage> {
                       : message['provider'] == 'demo'
                       ? 'Gia sư · Demo'
                       : 'Gia sư',
-                  style: Theme.of(context).textTheme.labelLarge,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: isUser ? colors.primary : colors.secondary,
+                  ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 SelectableText(message['text'] as String),
                 if (message['status'] == 'FAILED')
                   TextButton(
@@ -494,17 +513,38 @@ class _TutorChatPageState extends State<TutorChatPage> {
                     child: const Text('Gửi lại'),
                   ),
                 if (suggestions.isNotEmpty)
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (var index = 0; index < suggestions.length; index++)
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              saveWord(message, index, suggestions[index]),
-                          icon: const Icon(Icons.bookmark_add_outlined),
-                          label: Text('Lưu ${suggestions[index]['surface']}'),
-                        ),
-                    ],
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 14),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (var index = 0; index < suggestions.length; index++)
+                          OutlinedButton.icon(
+                            onPressed: () => saveWord(
+                              message,
+                              index,
+                              suggestions[index],
+                              index < readings.length ? readings[index] : null,
+                            ),
+                            icon: const Icon(Icons.bookmark_add_outlined),
+                            label: Text(
+                              [
+                                'Lưu ${suggestions[index]['surface']}',
+                                if (index < readings.length)
+                                  readings[index]['surfaceRomanization']
+                                      as String,
+                              ].join(' · '),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -513,154 +553,4 @@ class _TutorChatPageState extends State<TutorChatPage> {
       ),
     );
   }
-}
-
-class QuizDraftPage extends StatefulWidget {
-  const QuizDraftPage({super.key, required this.api});
-  final PlatformClient api;
-  @override
-  State<QuizDraftPage> createState() => _QuizDraftPageState();
-}
-
-class _QuizDraftPageState extends State<QuizDraftPage> {
-  late Future<(Json, Json, Json)> data = load();
-  String? deck;
-  int count = 2;
-  bool busy = false;
-  Json? draft;
-  String? error;
-
-  Future<(Json, Json, Json)> load() => (
-    widget.api.get('$learningApi/decks', query: {'size': 100}),
-    widget.api.get('$learningApi/catalog/decks', query: {'size': 100}),
-    widget.api.get('$_ai/usage'),
-  ).wait;
-
-  Future<void> generate(Json quota) async {
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final consent = await consentToAi(
-        context,
-        quota,
-        action: 'Tạo câu hỏi nháp',
-        sendingImage: false,
-      );
-      if (!mounted || quota['external'] == true && !consent) return;
-      final result = await widget.api.postWithLongTimeout('$_ai/quiz-drafts', {
-        'deckId': deck,
-        'count': count,
-        'consent': consent,
-      });
-      if (mounted) {
-        setState(() {
-          draft = result;
-          data = load();
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => error = assistantError(e));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => LearningLoad(
-    future: data,
-    retry: () => setState(() => data = load()),
-    builder: (loaded) {
-      final (mine, catalog, quota) = loaded;
-      final options = <String, String>{};
-      for (final collection in [mine, catalog]) {
-        for (final value in jsonItems(collection['items'])) {
-          if (value['canStudy'] == true && (value['cardCount'] as int) > 0) {
-            options[value['id'] as String] = value['title'] as String;
-          }
-        }
-      }
-      return LearningContent(
-        title: 'Tạo câu hỏi nháp',
-        actions: [
-          FilledButton.icon(
-            icon: const Icon(Icons.quiz_outlined),
-            label: Text(busy ? 'Đang tạo…' : 'Tạo đề nháp'),
-            onPressed: busy || deck == null || quota['provider'] == 'off'
-                ? null
-                : () => generate(quota),
-          ),
-        ],
-        children: [
-          AssistantQuota(usage: quota),
-          const SizedBox(height: 10),
-          LearningChoice(
-            label: 'Bộ thẻ',
-            options: options,
-            value: deck,
-            empty: 'Chọn một bộ thẻ',
-            change: (value) {
-              if (!busy) {
-                setState(() {
-                  deck = value;
-                  draft = null;
-                });
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-          LearningChoice(
-            label: 'Số câu',
-            options: {for (var n = 1; n <= 5; n++) '$n': '$n câu'},
-            value: '$count',
-            change: (value) {
-              if (!busy && value != null) {
-                setState(() => count = int.parse(value));
-              }
-            },
-          ),
-          if (busy) const LinearProgressIndicator(),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          if (draft != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Bản nháp · Kiểm tra đáp án và lời giải trước khi sử dụng.',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            for (final question in jsonItems(draft!['questions']))
-              Card(
-                child: ExpansionTile(
-                  title: Text(question['prompt'] as String),
-                  children: [
-                    for (final (i, choice)
-                        in (question['options'] as List).indexed)
-                      ListTile(
-                        dense: true,
-                        leading: Icon(
-                          i == question['correctIndex']
-                              ? Icons.check_circle_outline
-                              : Icons.radio_button_unchecked,
-                        ),
-                        title: Text(choice as String),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(question['explanationVi'] as String),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ],
-      );
-    },
-  );
 }

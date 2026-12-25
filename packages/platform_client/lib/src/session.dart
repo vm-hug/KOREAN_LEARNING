@@ -5,15 +5,22 @@ import 'package:flutter/foundation.dart';
 
 import 'api_client.dart';
 
-enum SessionPhase { checking, signedOut, ready, failed }
+enum SessionPhase { checking, signedOut, ready, offline, failed }
 
 class SessionController extends ChangeNotifier {
-  SessionController(this.api, {this.staffPortal = false}) {
+  SessionController(
+    this.api, {
+    this.staffPortal = false,
+    this.hasOfflineData,
+    this.clearOfflineData,
+  }) {
     _subscription = api.auth.authStateChanges().listen(_load, onError: _fail);
   }
 
   final PlatformClient api;
   final bool staffPortal;
+  final Future<bool> Function(String uid)? hasOfflineData;
+  final Future<void> Function()? clearOfflineData;
   late final StreamSubscription<User?> _subscription;
   SessionPhase phase = SessionPhase.checking;
   Map<String, dynamic>? profile;
@@ -54,6 +61,23 @@ class SessionController extends ChangeNotifier {
       notifyListeners();
     } catch (failure) {
       if (generation != _generation) return;
+      final unavailable =
+          failure is ClientFailure && failure.status == null ||
+          failure is FirebaseAuthException &&
+              failure.code == 'network-request-failed';
+      if (unavailable && hasOfflineData != null) {
+        try {
+          final available = await hasOfflineData!(user.uid);
+          if (generation != _generation) return;
+          if (available) {
+            phase = SessionPhase.offline;
+            notifyListeners();
+            return;
+          }
+        } catch (_) {
+          if (generation != _generation) return;
+        }
+      }
       _fail(failure);
     }
   }
@@ -102,7 +126,13 @@ class SessionController extends ChangeNotifier {
     updateProfile(updated);
   }
 
-  Future<void> signOut() => api.auth.signOut();
+  Future<void> signOut() async {
+    try {
+      await clearOfflineData?.call();
+    } finally {
+      await api.auth.signOut();
+    }
+  }
 
   @override
   void dispose() {

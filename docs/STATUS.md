@@ -1,3 +1,137 @@
+# Phạm vi nghiệm thu
+
+Trang học dùng lời chào “Hôm nay học tiếng Hàn nhé!”. Header Admin hiển thị nút sáng/tối, email, vai trò và ảnh đại diện hoặc biểu tượng tài khoản. Menu tài khoản chứa mục Đăng xuất. Cả hai app dùng bộ màu sáng/tối và lưu lựa chọn cục bộ. Trên iPhone 17 Pro Simulator và Chrome đã đổi qua lại hai chế độ và xác nhận chế độ tối được giữ khi mở app hoặc tải lại web. Đã mở menu tài khoản Admin để xác nhận mục Đăng xuất. `flutter analyze --no-pub` qua ở cả hai app, `flutter test --no-pub` đạt Learner 7/7 và Admin 3/3. Chạy bằng `./scripts/run-flutter.sh learner <simulator-id> --no-pub` và `./scripts/run-flutter.sh admin web-server --no-pub`.
+
+App học viên Android đã đăng ký package `com.koreanlearning.learner` trong cùng dự án Firebase `learn-korea-2e608` với iOS. Cấu hình client Android được đọc từ `.env` local. `./scripts/run-flutter.sh learner emulator-5554 --no-pub` đã build, cài và mở app trên Pixel 9a (API 37). Log thiết bị xác nhận Firebase khởi tạo thành công. Máy ảo gọi `http://10.0.2.2:8080/actuator/health` và nhận HTTP 200 với `UP`. `flutter analyze --no-pub` qua và `flutter test --no-pub` đạt 7/7. Chưa thực hiện đăng nhập tài khoản hoặc kiểm thử từng luồng học trên Android.
+
+Gia sư AI hiển thị nguyên thể và phiên âm có dấu gạch nối cho cả gợi ý cũ. Hộp xác nhận lưu từ dùng một bước, mặc định vào Kho từ và có tùy chọn bộ thẻ. Đề AI mở dưới dạng bài trắc nghiệm có thể chọn đáp án, chỉ trả điểm, đáp án và lời giải sau khi nộp. Nút Lưu đề nháp đưa đề vào Trợ lý → Tạo đề nháp → Đề đã lưu. Flyway V20 đã áp dụng trên `firebase_dev`. Đề cá nhân được kiểm tra quyền sở hữu và quyền học bộ thẻ gốc.
+
+Đã chạy `./mvnw -B -ntp clean verify` đạt 38/38, `flutter analyze --no-pub` qua, `flutter test --no-pub` đạt 7/7 và build iOS Simulator thành công. Trên iPhone 17 Pro Simulator đã lưu `회사원` từ hội thoại Giới thiệu bản thân và xác nhận `hoe-sa-won` trong Kho từ qua API. Đề Sở thích với Gemini thật mở ở trạng thái 0/2, chấm 1/2 sau khi nộp, lưu và mở lại từ Đề đã lưu ở trạng thái sẵn sàng làm mới.
+
+Đã kiểm tra lại với Gemini thật trên iPhone 17 Pro Simulator. Mở hội thoại đã lưu `Giới thiệu bản thân` và hỏi thêm về nghề nghiệp. Gia sư dựa trên hội thoại để giải thích `이에요/예요` và đưa ví dụ. Tạo lại đề từ bộ `Hanyu Sơ cấp 1 · Sở thích` trả hai câu về `취미` và `축구`, có đáp án và lời giải. Đề chỉ hiển thị ngay trên màn hình Tạo câu hỏi nháp. Mở lại màn hình sau khi rời trang không khôi phục đề cũ.
+
+Kiểm tra Gemini thật trên iPhone 17 Pro Simulator. Gia sư trong hội thoại `Self introduction` (Bạn bè, Sơ cấp) trả lời câu hỏi ngắn về giới thiệu bản thân bằng mẫu tiếng Hàn, bản dịch và bốn gợi ý từ. Hai lượt gửi câu hỏi dài hơn trước đó báo `AI_INVALID_RESPONSE`. Tạo đề nháp từ `Hanyu Sơ cấp 1 · Sở thích` thành công sau khi thử lại lỗi `AI_PROVIDER_BUSY`. Đã mở cả hai câu `취미` và `독서`, mỗi câu có bốn lựa chọn, đáp án được đánh dấu và lời giải. Kiểm tra qua giao diện iOS và nhật ký AI trong PostgreSQL local. Đã bật lại backend bằng `./scripts/run-backend.sh` và xác nhận `/actuator/health` trả `UP`.
+
+Gợi ý OCR hiển thị phiên âm mặt chữ và nguyên thể, tách âm tiết bằng dấu gạch nối. Lưu gợi ý OCR ghi phiên âm nguyên thể vào Kho từ và bổ sung phiên âm còn trống cho mục cá nhân trùng khớp. Phân tích phần bôi đen hiển thị danh sách riêng, cho chọn từng mục. Backend chỉ giữ gợi ý có vị trí UTF-16 khớp với nội dung trong vùng. [Tham khảo bảng phiên âm tiếng Hàn](https://www.korean.go.kr/front_eng/roman/roman_01.do)
+
+Trên iPhone 17 Pro Simulator, lưu lại gợi ý `먹으러 → 먹다` và xác nhận `meok-da` ở chi tiết từ. Vùng `새로 생긴 식당` trả về `새로`, `생긴`, `식당` và cả cụm sau khi thử lại Gemini. Đã chọn riêng `생긴 → 생기다` và xác nhận Kho từ lưu `saeng-gi-da`. API local đọc lại đúng cả hai mục. `./mvnw -B -ntp verify` đạt 37/37, Flutter analyze qua, Flutter test đạt 6/6 và build iOS Simulator thành công.
+
+Đã xác nhận hai bản quét iOS của ảnh hội thoại thử nhận đủ 5 câu nhưng bước phân tích báo `AI_INVALID_RESPONSE` sau khi Gemini phản hồi. Backend giữ bản dịch hợp lệ khi danh sách gợi ý thiếu hoặc có mục lỗi, chỉ lưu các từ gắn được với vùng UTF-16 hợp lệ và giới hạn 12 mục. `./mvnw -B -ntp verify` đạt 36/36. Sau khi khởi động lại backend local, kiểm tra đúng 5 câu qua API với Gemini thật trả `READY`, bản dịch tiếng Việt và 12 gợi ý có vị trí khớp văn bản.
+
+Icon Học Hàn mới dùng PNG nền trong suốt đã tách từ ảnh người dùng, bỏ dấu xám ở góc dưới phải. Logo dùng chung cho giao diện học viên và Admin. Icon màn hình chính iOS, Android và icon Web/PWA đều đã cập nhật. App học viên phóng nhẹ và mờ logo trong 740 ms khi khởi động, bỏ qua hiệu ứng nếu thiết bị bật giảm chuyển động.
+
+Hai app qua `flutter analyze --no-pub` và `flutter test --no-pub` (Learner 6/6, Admin 3/3). Build Web cả hai app, build iOS debug cho Simulator và Android APK debug đều thành công. Đã kiểm tra icon Học Hàn trên màn hình chính iPhone 17 Pro Simulator, bấm icon khi app đã đóng và thấy màn hình logo chuyển vào Trang học. Đã kiểm tra logo sidebar trên Chrome và đối chiếu favicon trong bản build Admin.
+
+Dashboard Admin Web có biểu đồ học viên hoạt động và đạt mục tiêu theo ngày, bộ lọc hôm nay, 7 ngày và 30 ngày, cùng bảng xếp hạng chỉ dành cho ADMIN. Báo cáo dùng giờ Việt Nam và mục tiêu phút hiện tại của từng học viên. Thời lượng lấy từ nhật ký ôn flashcard, còn lượt nộp bài tổng hợp luyện kỹ năng, viết, kiểm tra tuần và TOPIK. Bảng ưu tiên số ngày đạt mục tiêu, số ngày có hoạt động và thời lượng ôn.
+
+`./mvnw -B -ntp verify` đạt 34/34, gồm kiểm tra quyền báo cáo, khoảng ngày, phân trang và thứ hạng. `flutter analyze --no-pub`, `flutter test --no-pub` (3/3) và build Admin Web thành công. Dashboard chạy với dữ liệu local `firebase_dev`. Chrome đã mở báo cáo, đổi kỳ 7 và 30 ngày, chọn một ngày trên biểu đồ và hiển thị bảng xếp hạng.
+
+Kho từ Admin đã nhập Hanyu Sơ cấp 1 và 2 vào `firebase_dev`, mỗi bộ 375 mục và 15 chủ đề. Tạo 740 bản nháp, cập nhật 10 mục trùng theo từ và nghĩa, giữ trạng thái xuất bản hiện có của các mục đó. Đã xác minh 750 câu ví dụ có vị trí tô màu UTF-16. Dấu gạch nối tách âm tiết từ phiên âm Latin đã cung cấp. Nút loa dùng giọng tiếng Hàn của thiết bị. Ảnh minh hoạ là tuỳ chọn có thể gắn từ chi tiết từ Admin.
+
+Đã xuất bản qua Admin API 365 bản nháp Sơ cấp 1 và 375 bản nháp Sơ cấp 2. Tài khoản học viên đọc được đủ 750 mục trong 30 chủ đề. PostgreSQL xác nhận cả 750 mục có đoạn ví dụ được tô màu. Web học viên hiển thị 25 kết quả ở mỗi chủ đề kiểm tra, gồm Mua hàng và Gặp gỡ. Ví dụ hiển thị màu đúng cho `가게` và dạng chia `대화해요`. Chrome hiện báo thiếu giọng tiếng Hàn khi bấm loa. Trên iPhone 17 Pro Simulator, nút loa của `가게` chuyển sang trạng thái đang phát rồi khả dụng trở lại. Âm thanh đầu ra chưa được xác nhận qua bản thu.
+
+Đã đối chiếu file Hanyu có từ loại với 750 mục đã xuất bản và áp dụng 12 mã từ loại chính. Có 741 mục cần sửa, 9 mục đã đúng. Tài khoản học viên đọc được toàn bộ 750 mục đã xuất bản và trả đúng số mục theo từng bộ lọc từ loại. iPhone 17 Pro Simulator hiển thị `가게` là Danh từ. `./mvnw -B -ntp verify` đạt 33/33. Hai app Flutter qua phân tích, kiểm thử và build Web.
+
+Đã chạy `python3 -u .local/publish_hanyu_decks.py` để tạo và xuất bản 30 bộ flashcard miễn phí qua Admin API trên database local. Mỗi cấp có 15 bộ, mỗi bộ có 25 thẻ Hàn → Việt gắn với từ đã xuất bản. API học viên xác nhận đủ 30 bộ và 750 thẻ trong Catalog, có thể lọc theo từng chủ đề. 10 thẻ dùng câu ví dụ đầu tiên có sẵn trong từ điển và câu ví dụ Hanyu tương ứng vẫn có trong chi tiết từ. Trên iPhone 17 Pro Simulator đã mở phiên ôn và lật được thẻ `가게` ở Sơ cấp 1 · Mua hàng và `여행객` ở Sơ cấp 2 · Du lịch.
+
+Flyway V19 đã áp dụng ở local. `./mvnw -B -ntp verify` đạt 33/33, gồm lưu vị trí tô màu và quyền ảnh trước và sau xuất bản. Hai app qua `flutter analyze --no-pub`, `flutter test --no-pub` (Learner 4/4, Admin 2/2) và build Web. Chrome đã mở bản nháp `가게` trong Hanyu Sơ cấp 1 để xác nhận `ga-ge`, nút loa, ví dụ tô màu và nút thêm ảnh. Nội dung Hanyu nằm trong database local.
+
+Phiên ôn flashcard có nút loa ở góc trên bên phải. `flutter_tts` đọc mặt tiếng Hàn theo chiều thẻ, dùng giọng `ko-KR` của thiết bị hoặc trình duyệt. Nếu thiếu giọng, app thông báo và vẫn cho lật thẻ. Khởi động Web dùng CanvasKit cục bộ và `offline-worker.js` hiện có.
+
+`flutter analyze --no-pub` và `flutter test --no-pub` đạt 4/4 bài ở Learner. `flutter build web --no-pub --pwa-strategy=none` và `./scripts/run-flutter.sh learner <id-iphone-17-pro> --no-pub` chạy được. Đã mở và bấm nút trên thẻ `계단` trong phiên thử có sẵn ở Chrome và iPhone 17 Pro Simulator. Phiên này chưa xác nhận âm thanh nghe được qua bản thu hệ thống. Bản Web JavaScript build thành công. Kiểm tra tương thích cho bản Flutter WebAssembly báo cảnh báo trong `flutter_tts`.
+
+Bản giao diện Seoul Clean EdTech dùng Material 3, Be Vietnam Pro, Noto Sans KR và Gowun Batang. App học viên có Trang học, bộ thẻ, flashcard, OCR, gia sư và màn hình mua đã cập nhật. Admin Web có sidebar tối, KPI từ API hiện có và nhãn trạng thái.
+
+Sau cập nhật giao diện, `flutter analyze --no-pub` và `flutter test --no-pub` đạt trên cả hai app, 2 bài kiểm thử mỗi app. `flutter build web --no-pub` thành công cho Admin. Đã mở Admin trên Chrome và chạy `./scripts/run-flutter.sh learner <id-iphone-17-pro> --no-pub` trên iPhone 17 Pro Simulator. Cả hai hiển thị màn hình đăng nhập và báo backend kết nối. Các API cấp dữ liệu Trang học và KPI đã kiểm tra bằng tài khoản thử. Cấu hình Firebase iOS chỉ lưu trong `.env` cục bộ.
+
+PostgreSQL local giữ `firebase_dev` và `public`. Hai schema kiểm thử `phase2_smoke` và `phase3_smoke` được sao lưu cục bộ trước khi gỡ. Hai chỉ mục tìm kiếm từ vựng vẫn dùng `pg_trgm` ở `public`.
+
+Bản hiện tại kết thúc ở M7.2 theo quyết định của chủ dự án. Đã gỡ giao diện, API và cấu hình M7.3. M7.4 và M7.5 nằm ngoài phạm vi. Flyway V18 được giữ trong lịch sử vì đã áp dụng vào `firebase_dev`.
+
+Sau khi gỡ M7.3, `./mvnw -B -ntp clean verify` đạt 32/32 bài. Web học viên qua `flutter pub get --offline`, `flutter analyze --no-pub`, `flutter test --no-pub` (2/2) và `flutter build web --no-pub`. Localhost phục vụ bản build mới với SQLite WASM. Đã kiểm tra học viên mở bộ thẻ, truyện, đề TOPIK và WAV nghe chép. API M7.3 cũ trả 404 và web quản trị trả HTTP 200.
+
+# Giai đoạn 7 — M7.2 Ôn offline và nhập xuất từ vựng
+
+| Hạng mục | Kết quả |
+| --- | --- |
+| Ôn offline | Tải tối đa 30 thẻ đến hạn hoặc thẻ mới vào Drift/SQLite. Phiên dùng dữ liệu cục bộ theo tài khoản, giữ lượt chờ qua lần mở lại và xóa dữ liệu khi đăng xuất |
+| Đồng bộ và quyền | Kiểm tra phiên bản, mã sự kiện và quyền của bộ. Gói miễn phí có quyền sao chép và gói cá nhân hạn 7 ngày. Gói Premium có quyền mua hạn tối đa 24 giờ. Kết nối lại sẽ loại gói hết hạn hoặc đã mất quyền. Lượt xung đột có lý do để học viên đối chiếu |
+| Nhập từ | Xem trước CSV UTF-8 hoặc XLSX, chọn trang tính và ghép cột, báo dòng lỗi và trùng. Lưu vào kho hoặc bộ cá nhân, dùng lại kết quả khi gửi lại cùng yêu cầu |
+| Xuất PDF | Xuất hai mặt thẻ với font Hàn–Việt cho bộ cá nhân và bộ miễn phí cho phép sao chép |
+
+Flyway V17 đã áp dụng vào PostgreSQL `firebase_dev`. [Luồng kiểm tra](../README.md#thử-giai-đoạn-7-trên-máy) · [API](api.md#giai-đoạn-7) · [ERD](erd.md#giai-đoạn-7)
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `./mvnw -B -ntp verify` | 32/32 đạt, gồm gửi lặp, xung đột phiên bản, cách ly tài khoản, thu hồi Premium, CSV, XLSX và nội dung PDF |
+| `flutter analyze --no-pub` và `flutter test --no-pub` | Hai app qua phân tích. Hai bài Learner và hai bài Admin đạt, gồm kiểm tra SQLite, hạn sử dụng và xóa gói |
+| Chrome localhost | Nhập 2 từ từ CSV có 3 dòng vào bộ thử, xuất và lưu được PDF. Tải gói, bật Offline trong DevTools, ghi lượt ôn và tải lại trang. Bật lại mạng đồng bộ 1 lượt, hàng đợi còn 0 |
+| `flutter build web --no-pub` · `flutter build apk --debug --no-pub` · `flutter build ios --simulator --debug --no-pub` | Hai bản Web, Android debug và iOS Simulator build thành công. Luồng thiết bị native được kiểm tra bằng build và bài test SQLite |
+
+Web Learner phát hành cùng SQLite WASM và worker đúng phiên bản Drift, có [giấy phép và mã băm](../apps/learner-app/web/OFFLINE-LICENSES.txt). Mở web có mạng một lần trước khi dùng offline. Server cần phục vụ WASM bằng `application/wasm`. Học offline hiện áp dụng cho gói thẻ đã tải.
+
+# Giai đoạn 6 — M7.1 Truyện tương tác và luyện TOPIK
+
+| Hạng mục | Kết quả |
+| --- | --- |
+| Truyện tương tác | Hai truyện tự biên soạn. Lọc theo trình độ, dịch từng câu, tra từ, lưu vào kho hoặc bộ cá nhân, ghi tiến độ đọc và chấm câu hỏi đọc hiểu |
+| Luyện TOPIK | Hai đề luyện ngắn tự biên soạn cho TOPIK I và II. Đồng hồ phía máy chủ, lưu từng lựa chọn, chấm khi nộp hoặc hết giờ, lịch sử và gợi ý ôn theo điểm từng kỹ năng |
+| Kho từ | Hai nhóm từ theo cấp TOPIK, có ví dụ Hàn–Việt và lọc qua từ điển hiện có |
+| Quản trị nội dung | Bản nháp, nguồn nội dung, câu hỏi và đáp án, preview quản trị, tải WAV cho truyện, gửi duyệt, xuất bản và nhật ký |
+
+Flyway V15–V16 đã áp dụng vào PostgreSQL `firebase_dev`. Backend và hai web đang dùng cổng local hiện tại. [Luồng kiểm tra](../README.md#thử-giai-đoạn-6-trên-máy) · [API](api.md#giai-đoạn-6) · [ERD](erd.md#giai-đoạn-6)
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `./mvnw -B -ntp verify` | 29/29 đạt. Ca mới bao gồm ẩn bản nháp và audio, phân quyền, tiến độ riêng, lưu từ lặp, ẩn đáp án, lưu lựa chọn, hết giờ và nộp lặp |
+| `flutter analyze --no-pub`, `flutter test --no-pub`, `flutter build web --no-pub` | Hai app sạch phân tích và build thành công. Ba widget test đạt |
+| `flutter build apk --debug --no-pub` · `flutter build ios --simulator --debug --no-pub` | Build Android debug và iOS Simulator thành công |
+| Chrome localhost với Firebase dev | Admin thấy hai truyện đã xuất bản. Học viên mở bản dịch, lưu tiến độ 1/2, làm đúng 2/2 câu đọc hiểu, lọc từ TOPIK II và nộp đề TOPIK I để đối chiếu đồng hồ, điểm theo kỹ năng và gợi ý ôn |
+
+Sound đã tạo bản đọc mẫu nhưng bước chuyển WAV về workspace không thành công. Hai truyện mẫu hiện chạy phần đọc và câu hỏi. Kiểm thử API đã xác nhận tải WAV và phục vụ đúng tệp với quyền truy cập phù hợp. Giai đoạn này triển khai phần mở đầu M7.1 theo thứ tự của đặc tả.
+
+# Giai đoạn 5 — M6 mua bộ thẻ Premium
+
+| Hạng mục | Kết quả |
+| --- | --- |
+| Sản phẩm Premium | Mua từng bộ theo VND. Ba bộ mẫu có giá 49.000 ₫, 79.000 ₫ và 59.000 ₫, mỗi bộ có một thẻ xem thử. Admin có thể cập nhật giá và đóng mở bán |
+| Fake Sandbox | `FAKE_DEMO` chạy trên local/test. Mô phỏng chờ, thành công, thất bại, hủy và hoàn tiền. Khôi phục giao dịch theo tài khoản, kiểm tra idempotency và cách ly đơn giữa học viên |
+| VNPay Sandbox | `VNPAY_SANDBOX` tạo checkout ký HMAC-SHA512. IPN kiểm tra chữ ký, đơn, số tiền và trạng thái. Return URL xác thực callback rồi dùng QueryDr trước khi cấp quyền. App mở checkout qua trình duyệt và cập nhật trạng thái từ backend |
+| Quyền truy cập | Mở đủ thẻ, ôn, luyện viết và quiz theo quyền từng bộ. Khi thu hồi quyền, các đường dẫn trực tiếp và phiên đang mở kiểm tra lại quyền. Quota OCR và AI giữ theo cấu hình hiện có |
+| Admin thương mại | Sản phẩm, đơn hàng, hoàn tiền mô phỏng, đối soát VNPay và doanh thu theo cổng. Doanh thu hiển thị riêng số đã thu, khoản hoàn, số ròng và đơn chờ |
+
+Flyway V13–V14 đã áp dụng lên PostgreSQL `firebase_dev`. Backend localhost đang chạy với `FAKE_DEMO`. [Hướng dẫn cấu hình và nghiệm thu](../README.md#giai-đoạn-5-trên-localhost) · [API](api.md#giai-đoạn-5) · [ERD](erd.md#giai-đoạn-5)
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `./mvnw -B -ntp verify` | 27/27 đạt, gồm mua và hoàn Fake Sandbox, khôi phục, khóa thẻ/phiên ôn/quiz sau hoàn tiền, chữ ký giả, sai số tiền, replay, hết hạn, IPN VNPay và Return URL đối chiếu QueryDr |
+| `flutter analyze --no-pub`, `flutter test --no-pub`, `flutter build web --no-pub` | Hai app đạt phân tích và build Web. Ba bài widget test đạt |
+| `flutter build apk --debug --no-pub` · `flutter build ios --simulator --debug --no-pub` | Build Android debug và iOS Simulator thành công |
+| Localhost với Firebase dev | Backend UP, hai trang Web trả 200. Kiểm tra cả ba giá VND, mỗi bộ khóa chỉ trả một thẻ preview. Admin đọc được báo cáo doanh thu và học viên bị từ chối |
+| Chrome localhost với `FAKE_DEMO` | Hai app chạy bản `flutter build web --no-pub` với cấu hình Firebase cục bộ. Đơn TOPIK lỗi giữ bộ ở chế độ xem thử. Đơn TOPIK 49.000 ₫ thành công mở 4/4 thẻ và nút học. Hai bộ còn lại vẫn xem thử. Khôi phục trả một quyền đang hoạt động. Admin hoàn đơn Công sở 79.000 ₫, học viên mất quyền và trở về một thẻ xem thử. Báo cáo ghi 128.000 ₫ đã thu, 79.000 ₫ đã hoàn, 49.000 ₫ ròng. Giữ đơn TOPIK đã thanh toán trên tài khoản học viên thử để đối chiếu |
+| VNPay Sandbox | Các phản hồi có chữ ký được kiểm thử với gateway giả lập. Lượt thanh toán trực tiếp cần TmnCode và Hash Secret Sandbox |
+
+# Giai đoạn 4 — M5 luyện kỹ năng và kiểm tra tuần
+
+| Hạng mục | Phạm vi |
+| --- | --- |
+| M5.1 · WRITE-01 | Chọn bộ thẻ hoặc tự nhập Hangul, luyện trên ô vẽ có mẫu đường viền, hoàn tác và xóa nét, lưu hoàn thành, xuất PDF A4 với cỡ ô và số lượt tự viết |
+| M5.2 · LISTEN-01 | Hai bài nghe có WAV mẫu, nghe lại ở ba tốc độ, chấm NFC theo biến thể đã duyệt, chỉ ra vị trí khác biệt và lưu câu sai. WAV tải lên từ Admin Web, hoặc tạo bằng Cloud Text-to-Speech khi đã bật và cấu hình |
+| M5.3 · SENT-01 | Chạm thẻ để xếp, kéo để đổi thứ tự, hoàn tác và đặt lại. Backend chấm theo mã thẻ và công nhận nhiều thứ tự hợp lệ |
+| M5.4 · QUIZ-01 | Snapshot tối đa 20 từ đã ôn theo tuần địa phương, ưu tiên từ yếu. Bài ngắn từ hai từ. Câu chọn nghĩa hoặc điền tiếng Hàn, một đề mỗi tuần. Scheduler chuẩn bị vào Chủ nhật. Điểm, giải thích và lỗi được lưu idempotent |
+| M5.5 · GRAM-01 | Bài ngữ pháp theo trình độ, ví dụ Hàn–Việt, tra từ liên quan, bài tập và tiến độ. Admin Web soạn bài, gửi duyệt, xuất bản, ghi nhật ký và quản lý audio |
+
+Flyway đã áp dụng V10–V12 vào PostgreSQL schema `firebase_dev`. Mở **Trang học → Luyện kỹ năng** trên cổng 5173 hoặc **Kỹ năng** trong Admin Web cổng 5174. [Luồng thử tay](../README.md#thử-giai-đoạn-4-trên-máy) · [API](api.md#giai-đoạn-4) · [ERD](erd.md#giai-đoạn-4)
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| `./mvnw -B -ntp verify` | 23/23 bài qua với PostgreSQL Testcontainers. Gồm PDF nhúng Hangul, quyền truy cập, không trả lời giải trước khi nộp, kiểm định WAV, duyệt nội dung và nộp kiểm tra lặp |
+| `flutter analyze --no-pub`, `flutter test --no-pub`, `flutter build web --no-pub` | Học viên và quản trị qua phân tích và build Web. Cả ba widget test đạt |
+| `flutter build apk --debug --no-pub`, `flutter build ios --simulator --debug --no-pub` | Hai bản build mobile thành công. Thao tác trên thiết bị chưa được thử |
+| Backend localhost với Firebase Auth thật | Lưu luyện viết, đọc PDF, chấm xếp câu, hoàn thành ngữ pháp, tạo và nộp quiz ngắn, chống ghi trùng sổ lỗi. Tải và giải mã hai WAV mẫu, chấm đúng/sai và lưu một lỗi nghe. Tài khoản và dữ liệu thử đã được dọn |
+
+Hai WAV mẫu là bản thu của HappyMidnight, đã chuyển từ Ogg Vorbis sang WAV và giữ CC BY-SA 4.0. Sound đã tạo giọng được duyệt nhưng lần chuyển tệp về workspace thất bại. Cloud Text-to-Speech đang tắt ở local và chưa gọi thử dịch vụ thật. Lượt kiểm tra giao diện đăng nhập trực tiếp còn chờ truy cập trình duyệt. Truyện ngắn thuộc M7/P2 trong đặc tả. [Nguồn font và audio](../backend/src/main/resources/phase4/README.md)
+
 # Giai đoạn 3 — M4 triển khai và kiểm thử local
 
 | Hạng mục | Kết quả |

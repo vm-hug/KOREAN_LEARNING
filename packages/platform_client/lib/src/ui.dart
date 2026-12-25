@@ -4,34 +4,9 @@ import 'api_client.dart';
 import 'app_config.dart';
 import 'session.dart';
 
-const ink = Color(0xff17364a);
-const teal = Color(0xff127773);
-const canvas = Color(0xfff4f8f7);
+import 'app_theme.dart';
 
-ThemeData learningTheme() {
-  final colors = ColorScheme.fromSeed(
-    seedColor: teal,
-    primary: teal,
-    surface: Colors.white,
-  );
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: colors,
-    scaffoldBackgroundColor: canvas,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: canvas,
-      foregroundColor: ink,
-    ),
-    inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(),
-      filled: true,
-      fillColor: Colors.white,
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(minimumSize: const Size(80, 48)),
-    ),
-  );
-}
+export 'app_theme.dart';
 
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key});
@@ -42,17 +17,27 @@ class BrandMark extends StatelessWidget {
     height: 48,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: teal,
+      color: canvas,
       borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: seoulBorder),
     ),
-    child: const Text(
-      '한',
-      style: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
-      ),
-    ),
+    child: const BrandLogo(size: 38),
+  );
+}
+
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({required this.size, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/hoc-han-mark.png',
+    package: 'platform_client',
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+    excludeFromSemantics: true,
   );
 }
 
@@ -105,7 +90,11 @@ class SessionGate extends StatelessWidget {
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.info_outline, color: teal, size: 34),
+                    Icon(
+                      Icons.info_outline,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 34,
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       session.error ?? 'Không tải được phiên đăng nhập.',

@@ -1,5 +1,6 @@
 package com.koreanlearning.scan;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.koreanlearning.learning.LearningImportService.Target;
 import com.koreanlearning.learning.WordSuggestion;
 import jakarta.validation.Valid;
@@ -21,7 +22,14 @@ final class ScanDtos {
     record Save(@Positive int revision, @NotNull UUID requestId,
                 @NotEmpty @Size(max=16) List<@NotNull UUID> candidateIds, @Valid Target target) {}
 
-    record Candidate(UUID id, WordSuggestion word, int startOffset, int endOffset) {}
+    record Candidate(UUID id, WordSuggestion word, int startOffset, int endOffset) {
+        @JsonProperty("surfaceRomanization")
+        public String surfaceRomanization() { return word.surfaceRomanization(); }
+
+        @JsonProperty("romanization")
+        public String romanization() { return word.romanization(); }
+    }
+    record SelectionResult(List<Candidate> candidates) {}
     record Result(UUID id, String translationVi, String provider, String model, List<Candidate> candidates) {}
     record Document(UUID id, Source source, String originalText, String text, int revision, Status status,
                     UUID jobId, Job job, String errorCode, boolean history, Instant retentionAt, Result result) {}

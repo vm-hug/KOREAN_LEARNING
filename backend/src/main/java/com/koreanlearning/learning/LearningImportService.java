@@ -43,6 +43,17 @@ public class LearningImportService {
     @Transactional
     public Result save(FirebaseIdentity identity, UUID source, @NotNull UUID request, Object input,
                        List<WordSuggestion> words, Target target) {
+        return save(identity, source, request, input, words, target, false);
+    }
+
+    @Transactional
+    public Result saveWithRomanization(FirebaseIdentity identity, UUID source, @NotNull UUID request, Object input,
+                                       List<WordSuggestion> words, Target target) {
+        return save(identity, source, request, input, words, target, true);
+    }
+
+    private Result save(FirebaseIdentity identity, UUID source, UUID request, Object input,
+                        List<WordSuggestion> words, Target target, boolean includeRomanization) {
         UUID user=users.active(identity).id();
         jdbc.sql("SELECT user_id FROM user_settings WHERE user_id=:user FOR UPDATE")
                 .param("user",user).query(UUID.class).single();
@@ -71,7 +82,7 @@ public class LearningImportService {
         }
         var saved=new ArrayList<SavedWord>();
         for (var word : words) {
-            var term=vocabulary.saveSuggestion(identity,word);
+            var term=vocabulary.saveSuggestion(identity,word,includeRomanization);
             UUID card=deckId == null ? null : decks.addImportedWord(identity,deckId,term.wordId(),term.meaningId(),target.reverse());
             var outcome=new SavedWord(term.wordId(),term.meaningId(),card);
             if (!saved.contains(outcome)) saved.add(outcome);

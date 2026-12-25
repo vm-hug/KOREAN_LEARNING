@@ -9,8 +9,34 @@ dependencies:
   flutter:
     sdk: flutter
   dio: 5.11.1
+  intl: 0.20.2
   firebase_auth: 7.2.0
   firebase_core: 5.3.0
+  flutter_tts: 4.2.5
   image_picker: 1.2.4
+  shared_preferences: 2.5.5
 dev_dependencies:
   flutter_lints: 6.0.0
+flutter:
+  assets:
+    - assets/hoc-han-mark.png
+    - fonts/OFL-bevietnampro.txt
+    - fonts/OFL-notosanskr.txt
+    - fonts/OFL-gowunbatang.txt
+  fonts:
+    - family: Be Vietnam Pro
+      fonts:
+        - asset: fonts/BeVietnamPro-Regular.ttf
+          weight: 400
+        - asset: fonts/BeVietnamPro-Medium.ttf
+          weight: 500
+        - asset: fonts/BeVietnamPro-SemiBold.ttf
+          weight: 600
+        - asset: fonts/BeVietnamPro-Bold.ttf
+          weight: 700
+    - family: Noto Sans KR
+      fonts:
+        - asset: fonts/NotoSansKR.ttf
+    - family: Gowun Batang
+      fonts:
+        - asset: fonts/GowunBatang-Regular.ttf

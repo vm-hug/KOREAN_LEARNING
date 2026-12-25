@@ -53,6 +53,16 @@ class MediaRepository {
                 .param("id", id).query(Boolean.class).single();
     }
 
+    Optional<MediaAsset> findWordIllustration(UUID id) {
+        return jdbc.sql("SELECT * FROM media_assets WHERE id=:id AND purpose='WORD_ILLUSTRATION'")
+                .param("id", id).query(ROW).optional();
+    }
+
+    boolean isWordIllustrationInUse(UUID id) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM words WHERE illustration_media_id=:id)")
+                .param("id", id).query(Boolean.class).single();
+    }
+
     void status(UUID id, MediaAsset.Status status) {
         jdbc.sql("UPDATE media_assets SET status = :status WHERE id = :id")
                 .param("id", id).param("status", status.name()).update();

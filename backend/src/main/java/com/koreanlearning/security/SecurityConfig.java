@@ -33,8 +33,10 @@ public class SecurityConfig {
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
                         (request, response, error) -> errors.authenticationRequired(response)))
                 .authorizeHttpRequests(requests -> {
-                    requests.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
+                    requests.requestMatchers(HttpMethod.GET, "/actuator/health",
+                            "/api/v1/webhooks/payments/vnpay","/api/v1/payments/vnpay/return").permitAll();
                     if (local) {
+                        requests.requestMatchers(HttpMethod.POST, "/api/v1/webhooks/payments/mock").permitAll();
                         requests.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
                     }
                     requests.requestMatchers("/api/v1/**").authenticated().anyRequest().denyAll();

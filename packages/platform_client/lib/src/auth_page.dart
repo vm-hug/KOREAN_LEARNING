@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'app_config.dart';
 import 'session.dart';
+import 'theme_settings.dart';
 import 'ui.dart';
 
 enum AuthMode { signIn, register, reset }
@@ -118,12 +119,15 @@ class _AuthPageState extends State<AuthPage> {
                             children: [
                               const BrandMark(),
                               const SizedBox(width: 12),
-                              Text(
-                                widget.staffPortal
-                                    ? 'Quản trị Học Hàn'
-                                    : 'Học Hàn',
-                                style: text.titleLarge,
+                              Expanded(
+                                child: Text(
+                                  widget.staffPortal
+                                      ? 'Quản trị Học Hàn'
+                                      : 'Học Hàn',
+                                  style: text.titleLarge,
+                                ),
                               ),
+                              const ThemeToggleButton(),
                             ],
                           ),
                           const SizedBox(height: 22),
@@ -131,7 +135,6 @@ class _AuthPageState extends State<AuthPage> {
                             title,
                             style: text.headlineSmall?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: ink,
                             ),
                           ),
                           const SizedBox(height: 18),
@@ -191,7 +194,7 @@ class _AuthPageState extends State<AuthPage> {
                               style: TextStyle(
                                 color: _failed
                                     ? Theme.of(context).colorScheme.error
-                                    : teal,
+                                    : Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ],

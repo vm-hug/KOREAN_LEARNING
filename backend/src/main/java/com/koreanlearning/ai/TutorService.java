@@ -131,7 +131,7 @@ class TutorService {
         var reviewed=input.edited()==null ? original : input.edited().checked();
         if (!reviewed.surface().equals(original.surface())) throw invalid("Hãy giữ nguyên từ được gợi ý khi lưu.");
         record WordImport(UUID message, int index, WordSuggestion word, LearningImportService.Target target) {}
-        return imports.save(who,id,input.requestId(),new WordImport(message,input.index(),reviewed,input.target()),
+        return imports.saveWithRomanization(who,id,input.requestId(),new WordImport(message,input.index(),reviewed,input.target()),
                 List.of(reviewed),input.target());
     }
 

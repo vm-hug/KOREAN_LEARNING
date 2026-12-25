@@ -1,4 +1,7 @@
 app:
+  commerce:
+    provider: FAKE_DEMO
+    webhook-secret: local-test-webhook-key-for-m6-suite
   firebase:
     project-id: demo-korean-learning
   media:

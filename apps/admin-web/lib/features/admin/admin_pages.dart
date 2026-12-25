@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:platform_client/platform_client.dart';
 
 const _roles = {
@@ -9,41 +8,6 @@ const _roles = {
 };
 const _statuses = {'ACTIVE': 'Đang hoạt động', 'SUSPENDED': 'Tạm khóa'};
 const _pageSize = 20;
-
-class Dashboard extends StatelessWidget {
-  const Dashboard({required this.session, super.key});
-
-  final SessionController session;
-
-  @override
-  Widget build(BuildContext context) => _PageLayout(
-    title: 'Tổng quan',
-    children: [
-      Text(
-        session.profile?['email'] as String? ?? '',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      const SizedBox(height: 6),
-      Text(_roles[session.profile?['role']] ?? ''),
-      const SizedBox(height: 10),
-      if (session.profile?['role'] == 'ADMIN')
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.group_outlined),
-            title: const Text('Quản lý tài khoản'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.go('/users'),
-          ),
-        )
-      else
-        const Text('Mục biên soạn học liệu sẽ có ở giai đoạn tiếp theo.'),
-      const Align(
-        alignment: Alignment.centerLeft,
-        child: ConnectionIndicator(),
-      ),
-    ],
-  );
-}
 
 class UserDirectory extends StatefulWidget {
   const UserDirectory({required this.session, super.key});
@@ -124,24 +88,83 @@ class _UserDirectoryState extends State<UserDirectory> {
         page: _page,
         empty: 'Không tìm thấy tài khoản.',
         onPage: _go,
-        item: (item) => ListTile(
-          leading: const Icon(Icons.account_circle_outlined),
-          title: Text(item.displayName ?? item.email ?? item.id),
-          subtitle: Text(
-            [
-              if (item.displayName != null && item.email != null) item.email!,
-              _roles[item.role] ?? item.role,
-              _statuses[item.status] ?? item.status,
-            ].join(' · '),
-          ),
-          trailing: item.id == widget.session.profile?['id']
+        item: (item) {
+          final action = item.id == widget.session.profile?['id']
               ? const Text('Bạn')
               : IconButton(
                   tooltip: 'Sửa quyền ${item.email ?? item.id}',
                   onPressed: () => _change(item),
                   icon: const Icon(Icons.edit_outlined),
-                ),
-        ),
+                );
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final identity = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.displayName ?? item.email ?? item.id,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (item.displayName != null && item.email != null)
+                      Text(
+                        item.email!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                );
+                final role = SeoulPill(_roles[item.role] ?? item.role);
+                final status = SeoulPill(
+                  _statuses[item.status] ?? item.status,
+                  status: item.status,
+                );
+                return constraints.maxWidth >= 600
+                    ? Row(
+                        children: [
+                          Expanded(flex: 5, child: identity),
+                          Expanded(
+                            flex: 2,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: role,
+                            ),
+                          ),
+                          Expanded(
+                            flex: 3,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: status,
+                            ),
+                          ),
+                          action,
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                identity,
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [role, status],
+                                ),
+                              ],
+                            ),
+                          ),
+                          action,
+                        ],
+                      );
+              },
+            ),
+          );
+        },
       ),
     ],
   );
@@ -422,16 +445,11 @@ class _PageLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 920),
+      constraints: const BoxConstraints(maxWidth: 1080),
       child: ListView(
         padding: const EdgeInsets.all(22),
         children: [
-          Text(
-            title,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineMedium?.copyWith(color: ink),
-          ),
+          Text(title, style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 18),
           ...children,
         ],

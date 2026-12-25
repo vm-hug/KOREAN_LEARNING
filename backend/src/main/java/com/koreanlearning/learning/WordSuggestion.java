@@ -10,6 +10,14 @@ public record WordSuggestion(String surface, String lemma, String pos, String me
     private static final Pattern HANGUL = Pattern.compile("\\p{IsHangul}");
     private static final String POS = "NOUN VERB ADJECTIVE ADVERB PARTICLE PRONOUN NUMERAL PHRASE OTHER";
 
+    public String surfaceRomanization() {
+        return HangulRomanization.syllables(surface);
+    }
+
+    public String romanization() {
+        return lemma == null || lemma.isBlank() ? surfaceRomanization() : HangulRomanization.syllables(lemma);
+    }
+
     public WordSuggestion checked() {
         String word = text(surface, 100, true);
         String base = text(lemma, 100, false);

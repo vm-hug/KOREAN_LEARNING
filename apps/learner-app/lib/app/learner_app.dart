@@ -6,19 +6,41 @@ import 'package:go_router/go_router.dart';
 import 'package:platform_client/platform_client.dart';
 
 import '../features/assistant/assistant_ui.dart';
+import '../features/assistant/quiz_draft_page.dart';
 import '../features/assistant/scan_page.dart';
 import '../features/assistant/tutor_page.dart';
+import '../features/commerce/purchase_pages.dart';
 import '../features/profile/profile_page.dart';
+import '../features/offline/offline_pages.dart';
+import '../features/offline/offline_store.dart';
+import '../features/vocabulary/vocabulary_files_page.dart';
+import '../features/practice/practice_pages.dart';
+import '../features/skills/skills_pages.dart';
+import '../features/skills/writing_page.dart';
+import '../features/skills/weekly_pages.dart';
 import '../features/learning/push_device.dart';
 import '../features/learning/reminders_page.dart';
 import '../features/learning/study_pages.dart';
+import 'launch_transition.dart';
 
 final platformClientProvider = Provider<PlatformClient>(
   (ref) => throw StateError('Khởi tạo PlatformClient trước khi chạy app.'),
 );
 
+final _offlineProvider = Provider<OfflineStore>((ref) {
+  final store = OfflineStore();
+  ref.onDispose(() => unawaited(store.close()));
+  return store;
+});
+
 final _sessionProvider = Provider<SessionController>((ref) {
-  final session = SessionController(ref.watch(platformClientProvider));
+  final api = ref.watch(platformClientProvider);
+  final store = ref.watch(_offlineProvider);
+  final session = SessionController(
+    api,
+    hasOfflineData: (uid) => store.hasLocalData(offlineOwner(api, uid)),
+    clearOfflineData: store.clear,
+  );
   ref.onDispose(session.dispose);
   return session;
 });
@@ -37,6 +59,11 @@ String? learnerRedirect(
   if (phase == SessionPhase.checking || phase == SessionPhase.failed) {
     return path == '/session' ? null : '/session';
   }
+  if (phase == SessionPhase.offline) {
+    return path == '/offline' || path.startsWith('/offline/study/')
+        ? null
+        : '/offline';
+  }
   final authRoute = _authRoutes.containsValue(path);
   if (phase == SessionPhase.signedOut) return authRoute ? null : '/login';
   if (!onboarded) return path == '/onboarding' ? null : '/onboarding';
@@ -48,6 +75,7 @@ String? learnerRedirect(
 final _routerProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(_sessionProvider);
   final push = PushDevice(session.api);
+  final offline = ref.watch(_offlineProvider);
   final router = GoRouter(
     initialLocation: '/session',
     refreshListenable: session,
@@ -84,6 +112,30 @@ final _routerProvider = Provider<GoRouter>((ref) {
           onSignOut: () => push.signOut(session),
         ),
       ),
+      GoRoute(
+        path: '/offline',
+        builder: (context, state) => OfflineLibraryPage(
+          key: ValueKey(state.uri.toString()),
+          session: session,
+          store: offline,
+          deck: state.uri.queryParameters['deck'],
+          title: state.uri.queryParameters['title'],
+        ),
+        routes: [
+          GoRoute(
+            path: 'study/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return OfflineStudyPage(
+                key: ValueKey(id),
+                session: session,
+                store: offline,
+                id: id,
+              );
+            },
+          ),
+        ],
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             _LearningShell(path: state.uri.path, push: push, child: child),
@@ -94,7 +146,16 @@ final _routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/dictionary',
-            builder: (context, state) => VocabularyPage(api: session.api),
+            builder: (context, state) => VocabularyPage(
+              key: ValueKey(state.uri.toString()),
+              api: session.api,
+              initialQuery: state.uri.queryParameters['q'] ?? '',
+              initialCategory: state.uri.queryParameters['category'],
+            ),
+          ),
+          GoRoute(
+            path: '/vocabulary-import',
+            builder: (context, state) => VocabularyFilesPage(api: session.api),
           ),
           GoRoute(
             path: '/decks',
@@ -112,6 +173,18 @@ final _routerProvider = Provider<GoRouter>((ref) {
                 api: session.api,
                 id: id,
                 openCopy: (copyId) => context.go('/decks/$copyId'),
+                openOffline: (title) => context.push(
+                  Uri(
+                    path: '/offline',
+                    queryParameters: {'deck': id, 'title': title},
+                  ).toString(),
+                ),
+                exportPdf: (button) =>
+                    exportVocabulary(button, session.api, id),
+                openPurchase: (deckId) async {
+                  await context.push('/purchase/$deckId');
+                },
+
                 goBack: () =>
                     context.canPop() ? context.pop() : context.go('/decks'),
                 startStudy: (order, direction) => context.go(
@@ -124,6 +197,67 @@ final _routerProvider = Provider<GoRouter>((ref) {
                     },
                   ).toString(),
                 ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/purchase/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return PurchaseDeckPage(
+                key: ValueKey(id),
+                api: session.api,
+                deckId: id,
+              );
+            },
+          ),
+          for (final story in [true, false])
+            GoRoute(
+              path: story ? '/skills/stories' : '/skills/topik',
+              builder: (context, state) => PracticeCatalogPage(
+                key: ValueKey(story),
+                api: session.api,
+                story: story,
+              ),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (context, state) {
+                    final id = state.pathParameters['id']!;
+                    return story
+                        ? StoryPage(key: ValueKey(id), api: session.api, id: id)
+                        : TopikExamPage(
+                            key: ValueKey(id),
+                            api: session.api,
+                            id: id,
+                          );
+                  },
+                ),
+              ],
+            ),
+          GoRoute(
+            path: '/skills/practice/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return PracticeAttemptPage(
+                key: ValueKey(id),
+                api: session.api,
+                id: id,
+              );
+            },
+          ),
+          GoRoute(
+            path: '/purchases',
+            builder: (context, state) => PurchaseHistoryPage(api: session.api),
+          ),
+          GoRoute(
+            path: '/purchases/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return PurchaseOrderPage(
+                key: ValueKey(id),
+                api: session.api,
+                id: id,
               );
             },
           ),
@@ -175,8 +309,74 @@ final _routerProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
+            path: '/skills',
+            builder: (context, state) => const SkillsPage(),
+          ),
+          GoRoute(
+            path: '/skills/writing',
+            builder: (context, state) => WritingPage(api: session.api),
+          ),
+          for (final kind in ['listening', 'sentence', 'grammar'])
+            GoRoute(
+              path: '/skills/$kind',
+              builder: (context, state) => SkillCatalogPage(
+                key: ValueKey(kind),
+                api: session.api,
+                kind: kind,
+              ),
+            ),
+          GoRoute(
+            path: '/skills/grammar/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return GrammarLessonPage(
+                key: ValueKey(id),
+                api: session.api,
+                id: id,
+              );
+            },
+          ),
+          GoRoute(
+            path: '/skills/exercises/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return SkillExercisePage(
+                key: ValueKey(id),
+                api: session.api,
+                id: id,
+              );
+            },
+          ),
+          GoRoute(
+            path: '/skills/weekly',
+            builder: (context, state) => WeeklyQuizPage(api: session.api),
+          ),
+          GoRoute(
+            path: '/skills/weekly/:id',
+            builder: (context, state) {
+              final id = state.pathParameters['id']!;
+              return WeeklyAttemptPage(
+                key: ValueKey(id),
+                api: session.api,
+                id: id,
+              );
+            },
+          ),
+          GoRoute(
+            path: '/mistakes/quiz',
+            builder: (context, state) => QuizMistakesPage(api: session.api),
+          ),
+          GoRoute(
             path: '/quiz-drafts',
             builder: (context, state) => QuizDraftPage(api: session.api),
+          ),
+          GoRoute(
+            path: '/quiz-drafts/:id',
+            builder: (context, state) => QuizDraftPracticePage(
+              key: ValueKey(state.pathParameters['id']),
+              id: state.pathParameters['id']!,
+              api: session.api,
+            ),
           ),
         ],
       ),
@@ -190,12 +390,23 @@ class LearnerApp extends ConsumerWidget {
   const LearnerApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: 'Học Hàn',
-    debugShowCheckedModeBanner: false,
-    theme: learningTheme(),
-    routerConfig: ref.watch(_routerProvider),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(_routerProvider);
+    return LearningThemeSettings(
+      builder: (mode) => MaterialApp.router(
+        title: 'Học Hàn',
+        debugShowCheckedModeBanner: false,
+        theme: learningTheme(),
+        darkTheme: learningTheme(brightness: Brightness.dark),
+        themeMode: mode,
+        themeAnimationDuration: const Duration(milliseconds: 250),
+        themeAnimationCurve: Curves.easeInOut,
+        builder: (context, child) =>
+            LaunchTransition(child: child ?? const SizedBox.shrink()),
+        routerConfig: router,
+      ),
+    );
+  }
 }
 
 class _LearningShell extends StatefulWidget {
@@ -257,10 +468,28 @@ class _LearningShellState extends State<_LearningShell> {
     final selected = isAssistantPath
         ? links.length - 1
         : matched.clamp(0, links.length - 1);
+    final wide = MediaQuery.sizeOf(context).width >= 1024;
+    final focused =
+        widget.path == '/study' ||
+        [
+          '/skills/writing',
+          '/skills/exercises/',
+          '/skills/weekly/',
+          '/skills/practice/',
+        ].any(widget.path.startsWith);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Học Hàn'),
+        title: const Text(
+          'Học Hàn',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         actions: [
+          const ThemeToggleButton(),
+          IconButton(
+            tooltip: 'Ôn offline',
+            onPressed: () => context.push('/offline'),
+            icon: const Icon(Icons.download_for_offline_outlined),
+          ),
           IconButton(
             tooltip: 'Nhắc học',
             onPressed: () => context.go('/reminders'),
@@ -273,15 +502,42 @@ class _LearningShellState extends State<_LearningShell> {
           ),
         ],
       ),
-      body: SafeArea(child: widget.child),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selected,
-        onDestinationSelected: (i) => context.go(links[i].$1),
-        destinations: [
-          for (final link in links)
-            NavigationDestination(icon: Icon(link.$3), label: link.$2),
-        ],
+      body: SafeArea(
+        child: Row(
+          children: [
+            if (wide && !focused) ...[
+              NavigationRail(
+                extended: true,
+                leading: const Padding(
+                  padding: EdgeInsets.only(bottom: 18),
+                  child: BrandMark(),
+                ),
+                selectedIndex: selected,
+                onDestinationSelected: (i) => context.go(links[i].$1),
+                destinations: [
+                  for (final link in links)
+                    NavigationRailDestination(
+                      icon: Icon(link.$3),
+                      label: Text(link.$2),
+                    ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+            ],
+            Expanded(child: widget.child),
+          ],
+        ),
       ),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: selected,
+              onDestinationSelected: (i) => context.go(links[i].$1),
+              destinations: [
+                for (final link in links)
+                  NavigationDestination(icon: Icon(link.$3), label: link.$2),
+              ],
+            ),
     );
   }
 }

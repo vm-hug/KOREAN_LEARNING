@@ -30,7 +30,8 @@ public class MediaService {
     }
 
     MediaAsset upload(FirebaseIdentity identity, MediaAsset.Purpose purpose, MultipartFile file) {
-        UUID owner = users.active(identity).id();
+        UUID owner = (purpose == MediaAsset.Purpose.WORD_ILLUSTRATION
+                ? users.requireStaff(identity) : users.active(identity)).id();
         String format = ImageValidation.format(file);
         UUID id = UUID.randomUUID();
         var asset = new MediaAsset(id, owner, "korean-learning/" + owner + "/" + id, format,
@@ -76,6 +77,18 @@ public class MediaService {
 
     public record CoverImage(String type, byte[] content) {}
 
+    public void requireOwnedWordIllustration(UUID owner, UUID id) {
+        var asset = requireAvailable(owned(id, owner, true));
+        if (asset.purpose() != MediaAsset.Purpose.WORD_ILLUSTRATION) {
+            throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY, "WRONG_MEDIA_PURPOSE", "Hãy chọn ảnh minh hoạ từ vựng.");
+        }
+    }
+
+    public CoverImage readAuthorizedWordIllustration(UUID id) {
+        var asset = requireAvailable(assets.findWordIllustration(id).orElseThrow(MediaService::notFound));
+        return new CoverImage(asset.contentType(), read(asset));
+    }
+
     public void setAvatar(FirebaseIdentity identity, UUID id) {
         UUID owner = users.active(identity).id();
         transactions.executeWithoutResult(status -> {
@@ -96,8 +109,9 @@ public class MediaService {
             if (record.status() == MediaAsset.Status.DELETED || record.status() == MediaAsset.Status.FAILED) {
                 return null;
             }
-            if (record.status() == MediaAsset.Status.PENDING || users.isAvatarInUse(record.id()) || assets.isDeckCoverInUse(record.id())) {
-                throw new ApiFailure(HttpStatus.CONFLICT, "MEDIA_IN_USE", "Hãy gỡ ảnh khỏi hồ sơ hoặc bộ thẻ trước khi xóa.");
+            if (record.status() == MediaAsset.Status.PENDING || users.isAvatarInUse(record.id())
+                    || assets.isDeckCoverInUse(record.id()) || assets.isWordIllustrationInUse(record.id())) {
+                throw new ApiFailure(HttpStatus.CONFLICT, "MEDIA_IN_USE", "Hãy gỡ ảnh khỏi nội dung đang sử dụng trước khi xóa.");
             }
             assets.status(id, MediaAsset.Status.DELETING);
             return record;

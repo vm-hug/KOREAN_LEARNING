@@ -15,6 +15,8 @@ import com.koreanlearning.user.UserAccount;
 import com.koreanlearning.user.UserAccount.Role;
 import com.koreanlearning.user.UserService;
 import com.koreanlearning.vocabulary.VocabularyService;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -56,7 +58,7 @@ public class DeckService {
     List<Card> cards(FirebaseIdentity identity, UUID id, boolean staff) {
         var actor = actor(identity, staff);
         var deck = accessible(actor.id(),id,staff);
-        return repo.cards(id, !staff && deck.access()==Access.PAID);
+        return repo.cards(id, !staff && !canStudy(actor.id(),deck));
     }
 
     MediaService.CoverImage cover(FirebaseIdentity identity, UUID id, boolean staff) {
@@ -149,6 +151,7 @@ public class DeckService {
                     koreanFirst ? word.vietnamese() : word.korean(),word.exampleKo(),word.exampleVi()),word.canonical());
         }
         repo.add(id,cardId,staff && input.preview());
+        repo.cardsChanged(id);
         return repo.cards(id,false).stream().filter(c -> c.id().equals(cardId)).findFirst().orElseThrow();
     }
 
@@ -162,11 +165,16 @@ public class DeckService {
             cards.remove(card);
             cards.add(input.position(),card);
         }
+        boolean changed=false;
         for (int i=0; i<cards.size(); i++) {
             Card current = cards.get(i);
             Boolean preview = staff && current.id().equals(cardId) ? input.preview() : null;
-            if (current.position()!=i || preview!=null) repo.setPosition(id,current.id(),i,preview);
+            if (current.position()!=i || preview!=null) {
+                repo.setPosition(id,current.id(),i,preview);
+                changed=true;
+            }
         }
+        if (changed) repo.cardsChanged(id);
         return repo.cards(id,false);
     }
 
@@ -174,6 +182,7 @@ public class DeckService {
     void removeCard(FirebaseIdentity identity, UUID id, UUID card, boolean staff) {
         forEdit(actor(identity,staff),id,staff);
         repo.remove(id,card);
+        repo.cardsChanged(id);
     }
 
     @Transactional
@@ -193,11 +202,44 @@ public class DeckService {
 
     public record StudyPrompt(String front, String back) {}
 
+    public record OfflineAccess(String title, int version, boolean premium, Instant expiresAt) {}
+    public record ExportDeck(String title, List<StudyPrompt> cards) {}
+
+    public OfflineAccess offlineAccess(UUID user, UUID id, Instant now) {
+        var deck=repo.find(id,user,false).filter(value -> canStudy(user,value)).orElseThrow(DeckService::missing);
+        boolean premium=deck.access()==Access.PAID;
+        if (!premium && deck.owner()==null && !deck.allowCopy()) {
+            throw new ApiFailure(HttpStatus.FORBIDDEN,"OFFLINE_CONTENT_RESTRICTED","Bộ thẻ này chỉ được học trực tuyến.");
+        }
+        Instant expires=premium ? repo.paidOfflineExpiry(user,id,now.plus(Duration.ofHours(24))).orElseThrow(DeckService::missing)
+                : now.plus(Duration.ofDays(7));
+        return new OfflineAccess(deck.title(),deck.version(),premium,expires);
+    }
+
+    @Transactional(readOnly = true)
+    public ExportDeck exportDeck(FirebaseIdentity identity, UUID id) {
+        UUID user=users.active(identity).id();
+        var deck=repo.find(id,user,false).filter(value -> canStudy(user,value)).orElseThrow(DeckService::missing);
+        if (deck.owner()==null && !canCopy(user,deck)) {
+            throw new ApiFailure(HttpStatus.FORBIDDEN,"DECK_EXPORT_RESTRICTED","Bộ thẻ này không cho phép xuất PDF.");
+        }
+        if (deck.cardCount()<1 || deck.cardCount()>200) {
+            throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"DECK_EXPORT_SIZE","Phiếu từ vựng cần từ 1 đến 200 thẻ.");
+        }
+        return new ExportDeck(deck.title(),repo.cards(id,false).stream()
+                .map(card -> new StudyPrompt(card.front(),card.back())).toList());
+    }
+
     @Transactional(readOnly = true)
     public List<StudyPrompt> studyPrompts(FirebaseIdentity identity, UUID id) {
         UUID user = users.active(identity).id();
         if (!canStudy(user,id)) throw missing();
         return repo.cards(id,false).stream().limit(24).map(c -> new StudyPrompt(c.front(),c.back())).toList();
+    }
+
+    public String studyDeckTitle(UUID user, UUID id) {
+        return repo.find(id, user, false).filter(deck -> canStudy(user, deck))
+                .orElseThrow(DeckService::missing).title();
     }
 
     @Transactional
@@ -236,7 +278,7 @@ public class DeckService {
     }
 
     private static boolean canStudy(UUID user, Deck deck) {
-        return readable(user,deck) && deck.access()==Access.FREE;
+        return readable(user,deck) && (deck.access()==Access.FREE || deck.purchased());
     }
 
     private static boolean canCopy(UUID user, Deck deck) {
@@ -252,7 +294,7 @@ public class DeckService {
     private static Summary summary(UserAccount user, Deck d, boolean staff) {
         return new Summary(d.id(),d.title(),d.description(),d.level(),d.categoryId(),d.cover(),d.visibility(),d.stage(),
                 d.access(),d.version(),d.cardCount(),user.id().equals(d.owner()),editable(user,d,staff),
-                canStudy(user.id(),d),d.allowCopy(),canCopy(user.id(),d),d.saved(),d.favorite());
+                canStudy(user.id(),d),d.allowCopy(),canCopy(user.id(),d),d.saved(),d.favorite(),d.purchased(),d.offer());
     }
 
     private static ApiFailure missing() {

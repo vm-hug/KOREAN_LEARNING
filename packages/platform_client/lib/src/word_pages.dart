@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'api_client.dart';
 import 'learning_ui.dart';
+import 'shared/widgets/korean_speech_button.dart';
 
 class VocabularyPage extends StatefulWidget {
-  const VocabularyPage({super.key, required this.api, this.staffRole});
+  const VocabularyPage({
+    super.key,
+    required this.api,
+    this.staffRole,
+    this.initialQuery = '',
+    this.initialCategory,
+  });
   final PlatformClient api;
   final String? staffRole;
+  final String initialQuery;
+  final String? initialCategory;
 
   @override
   State<VocabularyPage> createState() => _VocabularyPageState();
@@ -26,8 +36,19 @@ class _VocabularyPageState extends State<VocabularyPage> {
   @override
   void initState() {
     super.initState();
+    query.text = widget.initialQuery;
+    search = widget.initialQuery.trim();
     categories = widget.api.getList('$learningApi/categories');
-    results = load();
+    final slug = widget.initialCategory;
+    results = slug == null
+        ? load()
+        : categories.then((rows) {
+            if (!mounted) return <String, dynamic>{};
+            for (final row in rows) {
+              if (row['slug'] == slug) category = row['id'] as String;
+            }
+            return load();
+          });
   }
 
   @override
@@ -132,6 +153,19 @@ class _VocabularyPageState extends State<VocabularyPage> {
             ),
           ),
         ),
+        if (staff) ...[
+          const SizedBox(height: 10),
+          LearningChoice(
+            label: 'Chủ đề / Bộ từ vựng',
+            options: categoryOptions(options),
+            value: category,
+            empty: 'Tất cả',
+            change: (value) {
+              category = value;
+              refresh();
+            },
+          ),
+        ],
         if (!staff) ...[
           const SizedBox(height: 10),
           Wrap(
@@ -286,6 +320,47 @@ class _WordDetailState extends State<_WordDetail> {
     if (mounted) setState(() => busy = false);
   }
 
+  Future<void> changeIllustration(Json data, {required bool remove}) async {
+    final XFile? file;
+    if (remove) {
+      file = null;
+    } else {
+      try {
+        file = await ImagePicker().pickImage(source: ImageSource.gallery);
+      } catch (failure) {
+        if (mounted) await learningAction(context, () async => throw failure);
+        return;
+      }
+      if (!mounted || file == null) return;
+    }
+    await mutate(() async {
+      String? uploadedId;
+      try {
+        if (file != null) {
+          final upload = await widget.api.uploadImage(
+            await file.readAsBytes(),
+            file.name,
+            purpose: 'WORD_ILLUSTRATION',
+          );
+          uploadedId = upload['id'] as String;
+        }
+        await widget.api.put('${widget.itemPath}/illustration', {
+          'mediaId': uploadedId,
+          'version': data['version'],
+        });
+      } catch (_) {
+        if (uploadedId != null) {
+          try {
+            await widget.api.delete('$learningApi/media/$uploadedId');
+          } on ClientFailure {
+            // A successful attachment can keep the file when the response was lost.
+          }
+        }
+        rethrow;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Dialog(
     child: SizedBox(
@@ -299,6 +374,9 @@ class _WordDetailState extends State<_WordDetail> {
           final favoritePath = '$learningApi/me/favorites/words/$id';
           final role = widget.role;
           final categories = categoryOptions(widget.categories);
+          final illustration = data['illustrationMediaId'] as String?;
+          final romanization = data['romanization'] as String? ?? '';
+          final examples = jsonItems(data['examples']);
           return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -313,6 +391,7 @@ class _WordDetailState extends State<_WordDetail> {
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
                     ),
+                    KoreanSpeechButton(text: word['hangul'] as String),
                     IconButton(
                       tooltip: 'Đóng',
                       onPressed: busy
@@ -322,10 +401,19 @@ class _WordDetailState extends State<_WordDetail> {
                     ),
                   ],
                 ),
+                if (romanization.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      romanization,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
                 Text(
                   [
-                        word['lemma'],
-                        data['romanization'],
+                        if (word['lemma'] != word['hangul']) word['lemma'],
                         wordParts[word['pos']],
                         learningLevels[word['level']],
                         if (role != null) publicationLabels[word['status']],
@@ -335,6 +423,38 @@ class _WordDetailState extends State<_WordDetail> {
                       .toSet()
                       .join(' · '),
                 ),
+                if (illustration != null) ...[
+                  const SizedBox(height: 12),
+                  _WordIllustration(
+                    key: ValueKey(illustration),
+                    api: widget.api,
+                    path: '${widget.itemPath}/illustration',
+                  ),
+                ],
+                if (role != null && word['editable'] == true)
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(
+                          illustration == null
+                              ? 'Thêm ảnh minh hoạ'
+                              : 'Đổi ảnh minh hoạ',
+                        ),
+                        onPressed: busy
+                            ? null
+                            : () => changeIllustration(data, remove: false),
+                      ),
+                      if (illustration != null)
+                        TextButton(
+                          onPressed: busy
+                              ? null
+                              : () => changeIllustration(data, remove: true),
+                          child: const Text('Gỡ ảnh'),
+                        ),
+                    ],
+                  ),
                 const SizedBox(height: 10),
                 for (final id in (data['categoryIds'] as List? ?? []))
                   if (categories.containsKey(id)) Text(categories[id]!),
@@ -345,10 +465,12 @@ class _WordDetailState extends State<_WordDetail> {
                     leading: const Icon(Icons.short_text),
                     title: Text(meaning['meaningVi'] as String),
                   ),
-                for (final example in jsonItems(data['examples']))
+                if (examples.isNotEmpty)
+                  Text('Ví dụ', style: Theme.of(context).textTheme.titleMedium),
+                for (final example in examples)
                   Card(
                     child: ListTile(
-                      title: Text(example['sentenceKo'] as String),
+                      title: _HighlightedWordExample(example: example),
                       subtitle: Text(example['translationVi'] as String),
                     ),
                   ),
@@ -455,6 +577,106 @@ class _WordDetailState extends State<_WordDetail> {
   );
 }
 
+class _WordIllustration extends StatefulWidget {
+  const _WordIllustration({super.key, required this.api, required this.path});
+  final PlatformClient api;
+  final String path;
+
+  @override
+  State<_WordIllustration> createState() => _WordIllustrationState();
+}
+
+class _WordIllustrationState extends State<_WordIllustration> {
+  late final image = widget.api.imageAt(widget.path);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: image,
+    builder: (context, snapshot) => snapshot.hasData
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.memory(
+              snapshot.data!,
+              height: 165,
+              fit: BoxFit.contain,
+              semanticLabel: 'Ảnh minh hoạ từ vựng',
+            ),
+          )
+        : snapshot.hasError
+        ? const Text('Chưa tải được ảnh minh hoạ.')
+        : const LinearProgressIndicator(),
+  );
+}
+
+(int, int)? _exampleRange(Json example) {
+  final sentence = example['sentenceKo'] as String;
+  final start = example['highlightStart'];
+  final end = example['highlightEnd'];
+  return start is int &&
+          end is int &&
+          start >= 0 &&
+          end > start &&
+          end <= sentence.length
+      ? (start, end)
+      : null;
+}
+
+class _HighlightedWordExample extends StatelessWidget {
+  const _HighlightedWordExample({required this.example});
+  final Json example;
+
+  @override
+  Widget build(BuildContext context) {
+    final sentence = example['sentenceKo'] as String;
+    final range = _exampleRange(example);
+    if (range == null) return Text(sentence);
+    final (start, end) = range;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: sentence.substring(0, start)),
+          TextSpan(
+            text: sentence.substring(start, end),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.primary,
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            ),
+          ),
+          TextSpan(text: sentence.substring(end)),
+        ],
+      ),
+    );
+  }
+}
+
+String _editableExample(Json example) {
+  final sentence = example['sentenceKo'] as String;
+  final range = _exampleRange(example);
+  if (range == null) return sentence;
+  final (start, end) = range;
+  return '${sentence.substring(0, start)}**${sentence.substring(start, end)}**${sentence.substring(end)}';
+}
+
+Json _writeExample(List<String> pair) {
+  final marked = pair.first.trim();
+  final translation = pair.last.trim();
+  final parts = marked.split('**');
+  if (parts.length == 1)
+    return {'sentenceKo': marked, 'translationVi': translation};
+  if (parts.length != 3 ||
+      parts[1].trim().isEmpty ||
+      marked.replaceAll('**', '').trim() != parts.join()) {
+    throw ClientFailure('Đặt một đoạn từ cần tô màu giữa hai dấu **.');
+  }
+  return {
+    'sentenceKo': parts.join(),
+    'translationVi': translation,
+    'highlightStart': parts.first.length,
+    'highlightEnd': parts.first.length + parts[1].length,
+  };
+}
+
 Future<Json?> editWord(
   BuildContext context,
   PlatformClient api,
@@ -477,7 +699,7 @@ Future<Json?> editWord(
   final examples = TextEditingController(
     text: jsonItems(
       existing?['examples'],
-    ).map((v) => "${v['sentenceKo']} | ${v['translationVi']}").join('\n'),
+    ).map((v) => "${_editableExample(v)} | ${v['translationVi']}").join('\n'),
   );
   final selected = {
     ...(existing?['categoryIds'] as List? ?? []).cast<String>(),
@@ -523,7 +745,7 @@ Future<Json?> editWord(
               const SizedBox(height: 8),
               learningInput('Phiên âm', roman, maxLength: 100),
               learningInput(
-                'Ví dụ mỗi dòng theo mẫu câu Hàn | nghĩa Việt',
+                'Ví dụ theo mẫu câu có **từ tô màu** | nghĩa Việt',
                 examples,
                 lines: 3,
               ),
@@ -570,10 +792,7 @@ Future<Json?> editWord(
                 .map((v) => v.trim())
                 .where((v) => v.isNotEmpty)
                 .toList(),
-            'examples': [
-              for (final p in pairs)
-                {'sentenceKo': p.first.trim(), 'translationVi': p.last.trim()},
-            ],
+            'examples': [for (final pair in pairs) _writeExample(pair)],
             'categoryIds': selected.toList(),
             if (existing != null) 'version': existing['version'],
           };

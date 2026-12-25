@@ -7,6 +7,7 @@ import com.koreanlearning.common.ApiFailure;
 import com.koreanlearning.common.Page;
 import com.koreanlearning.common.Publication;
 import com.koreanlearning.learning.WordSuggestion;
+import com.koreanlearning.media.MediaService;
 import com.koreanlearning.security.FirebaseIdentity;
 import com.koreanlearning.user.UserAccount;
 import com.koreanlearning.user.UserAccount.Role;
@@ -28,11 +29,13 @@ public class VocabularyService {
     private final VocabularyRepository repo;
     private final UserService users;
     private final AdminAudit audit;
+    private final MediaService media;
 
-    VocabularyService(VocabularyRepository repo, UserService users, AdminAudit audit) {
+    VocabularyService(VocabularyRepository repo, UserService users, AdminAudit audit, MediaService media) {
         this.repo = repo;
         this.users = users;
         this.audit = audit;
+        this.media = media;
     }
 
     Page<Summary> list(FirebaseIdentity identity, boolean staff, String query, UserAccount.Level level,
@@ -81,6 +84,8 @@ public class VocabularyService {
         }
         var categoryIds = emptyIfNull(body.categoryIds());
         categoryIds.forEach(this::requireCategory);
+        var examples = emptyIfNull(body.examples());
+        examples.forEach(VocabularyService::checkHighlight);
         try {
             UUID wordId = id;
             if (wordId == null) {
@@ -94,12 +99,34 @@ public class VocabularyService {
                 repo.update(wordId, body, hangul, normalized(hangul), normalized(meanings.getFirst()));
             }
             repo.replaceMeanings(wordId, meanings);
-            repo.replaceExamples(wordId, emptyIfNull(body.examples()));
+            repo.replaceExamples(wordId, examples);
             repo.replaceCategories(wordId, categoryIds);
             return details(repo.find(wordId, actor.id(), false).orElseThrow(), true);
         } catch (DuplicateKeyException error) {
             throw new ApiFailure(HttpStatus.CONFLICT, "WORD_EXISTS", "Từ và nghĩa này đã có trong kho tương ứng.");
         }
+    }
+
+    @Transactional
+    Detail setIllustration(FirebaseIdentity identity, UUID id, Illustration update) {
+        var actor = users.requireStaff(identity);
+        var word = forEdit(id, actor, true);
+        if (update.version() != word.version()) {
+            throw new ApiFailure(HttpStatus.CONFLICT, "WORD_CHANGED", "Từ đã thay đổi. Hãy tải lại trước khi sửa.");
+        }
+        if (Objects.equals(word.illustrationMediaId(), update.mediaId())) return details(word, true);
+        if (update.mediaId() != null) media.requireOwnedWordIllustration(actor.id(), update.mediaId());
+        repo.updateIllustration(id, update.mediaId());
+        return details(repo.find(id, actor.id(), false).orElseThrow(), true);
+    }
+
+    @Transactional(readOnly = true)
+    MediaService.CoverImage illustration(FirebaseIdentity identity, UUID id, boolean staff) {
+        var actor = actor(identity, staff);
+        var word = repo.find(id, actor.id(), false)
+                .filter(w -> visible(w, actor.id(), staff) && w.illustrationMediaId() != null)
+                .orElseThrow(VocabularyService::missing);
+        return media.readAuthorizedWordIllustration(word.illustrationMediaId());
     }
 
     @Transactional
@@ -150,18 +177,30 @@ public class VocabularyService {
 
     @Transactional
     public WordLink saveSuggestion(FirebaseIdentity identity, WordSuggestion input) {
+        return saveSuggestion(identity, input, false);
+    }
+
+    @Transactional
+    public WordLink saveSuggestion(FirebaseIdentity identity, WordSuggestion input, boolean includeRomanization) {
         var actor = users.active(identity);
         var word = input.checked();
         String term = normalized(word.lemma()), meaning = normalized(word.meaningVi());
-        var existing = repo.exactMeaning(actor.id(),term,meaning);
-        if (existing.isPresent()) return existing.get();
+        String romanization = includeRomanization ? word.romanization() : "";
+        String storedRomanization = !romanization.isBlank() && romanization.length() <= 100 ? romanization : null;
+        var existing = repo.exactMeaning(actor.id(),term,meaning,storedRomanization != null);
+        if (existing.isPresent()) {
+            repo.fillRomanization(actor.id(), existing.get().wordId(), storedRomanization);
+            return existing.get();
+        }
         var level = actor.level() == null ? UserAccount.Level.BEGINNER : actor.level();
-        var draft = new Write(word.lemma(),word.lemma(),PartOfSpeech.valueOf(word.pos()),level,null,null,
+        var draft = new Write(word.lemma(),word.lemma(),PartOfSpeech.valueOf(word.pos()),level,storedRomanization,null,
                 List.of(word.meaningVi()),List.of(),List.of(),null);
         var inserted = repo.insertSuggestion(actor.id(),draft,term,meaning);
         if (inserted.isEmpty()) {
-            return repo.exactMeaning(actor.id(),term,meaning).orElseThrow(() ->
+            var match = repo.exactMeaning(actor.id(),term,meaning,storedRomanization != null).orElseThrow(() ->
                     new ApiFailure(HttpStatus.CONFLICT,"WORD_CHANGED","Từ đã được cập nhật. Bạn có thể thử lại."));
+            repo.fillRomanization(actor.id(), match.wordId(), storedRomanization);
+            return match;
         }
         UUID id = inserted.get();
         repo.replaceMeanings(id,draft.meanings());
@@ -171,7 +210,19 @@ public class VocabularyService {
 
     private Detail details(VocabularyRepository.Word word, boolean editable) {
         return new Detail(word.summary(editable), word.romanization(), word.note(), word.version(), repo.meanings(word.id()),
-                repo.examples(word.id()), repo.categoriesFor(word.id()));
+                repo.examples(word.id()), repo.categoriesFor(word.id()), word.illustrationMediaId());
+    }
+
+    private static void checkHighlight(Example example) {
+        Integer start = example.highlightStart(), end = example.highlightEnd();
+        if (start == null && end == null) return;
+        String sentence = example.sentenceKo();
+        if (start == null || end == null || start < 0 || end <= start || end > sentence.length()
+                || !sentence.equals(optionalText(sentence)) || Character.isLowSurrogate(sentence.charAt(start))
+                || (end < sentence.length() && Character.isLowSurrogate(sentence.charAt(end)))
+                || sentence.substring(start, end).isBlank()) {
+            throw invalid("Vị trí đánh dấu trong câu ví dụ chưa hợp lệ.");
+        }
     }
 
     private VocabularyRepository.Word forEdit(UUID id, UserAccount actor, boolean staff) {

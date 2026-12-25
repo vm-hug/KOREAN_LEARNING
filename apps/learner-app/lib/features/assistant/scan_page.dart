@@ -23,6 +23,7 @@ class _ScanPageState extends State<ScanPage> {
   final source = TextEditingController();
   final editor = TextEditingController();
   final selected = <String>{};
+  ({String text, Set<String> ids})? selectedRange;
   Json? current;
   Json? usage;
   ScanImage? image;
@@ -76,6 +77,7 @@ class _ScanPageState extends State<ScanPage> {
     }
     if (changed) {
       selected.clear();
+      selectedRange = null;
       dirty = false;
     }
     current = row;
@@ -185,6 +187,7 @@ class _ScanPageState extends State<ScanPage> {
       dirty = false;
       synchronize(row, replaceText: true);
       selected.clear();
+      selectedRange = null;
     });
   }
 
@@ -238,15 +241,28 @@ class _ScanPageState extends State<ScanPage> {
       sendingImage: false,
     );
     if (currentUsage['external'] == true && !consent) return;
-    final word = await widget.api.postWithLongTimeout('$path/candidates', {
-      'revision': current!['revision'],
-      'startOffset': start,
-      'endOffset': end,
-      'consent': consent,
-    });
+    final revision = current!['revision'];
+    final response = await widget.api.postWithLongTimeout(
+      '$path/candidates/selection',
+      {
+        'revision': revision,
+        'startOffset': start,
+        'endOffset': end,
+        'consent': consent,
+      },
+    );
     if (!mounted) return;
-    setState(() => selected.add(word['id'] as String));
     await refresh();
+    if (!mounted || networkError || current?['revision'] != revision) return;
+    setState(() {
+      selected.clear();
+      selectedRange = (
+        text: text.substring(start, end),
+        ids: jsonItems(
+          response['candidates'],
+        ).map((candidate) => candidate['id'] as String).toSet(),
+      );
+    });
   }
 
   Future<void> saveSelection() async {
@@ -269,7 +285,10 @@ class _ScanPageState extends State<ScanPage> {
       'candidateIds': ids,
       'target': target,
     });
-    if (mounted) showImported(context, result);
+    if (mounted) {
+      setState(() => selected.removeAll(ids));
+      showImported(context, result);
+    }
   }
 
   @override
@@ -277,6 +296,10 @@ class _ScanPageState extends State<ScanPage> {
     if (widget.id == null) return entry();
     final row = current;
     final result = row?['result'] as Json?;
+    final range = selectedRange;
+    final candidates = jsonItems(
+      result?['candidates'],
+    ).where((item) => range == null || range.ids.contains(item['id']));
     final processing = row?['status'] == 'PROCESSING';
     final buttonsEnabled = row != null && !busy;
     return LearningContent(
@@ -355,14 +378,18 @@ class _ScanPageState extends State<ScanPage> {
                     (processing && row['job'] == 'OCR' && editor.text.isEmpty),
                 onChanged: (value) => setState(() {
                   dirty = value != row['text'];
-                  if (dirty) selected.clear();
+                  if (dirty) {
+                    selected.clear();
+                    selectedRange = null;
+                  }
                 }),
                 decoration: const InputDecoration(
                   labelText: 'Văn bản tiếng Hàn',
                   alignLabelWithHint: true,
                 ),
               );
-              final translation = Card(
+              final translation = SeoulPanel(
+                padding: EdgeInsets.zero,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -415,29 +442,53 @@ class _ScanPageState extends State<ScanPage> {
           ),
           if (result != null && !dirty) ...[
             const SizedBox(height: 12),
-            Text('Từ và cụm từ', style: Theme.of(context).textTheme.titleLarge),
-            if (jsonItems(result['candidates']).isEmpty)
-              const Text('Bôi đen một cụm trong văn bản để phân tích.'),
-            for (final item in jsonItems(result['candidates']))
+            Text(
+              range == null ? 'Từ và cụm từ' : 'Gợi ý trong phần bôi đen',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            if (range != null) ...[
+              SelectableText(range.text),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => setState(() => selectedRange = null),
+                  child: const Text('Xem tất cả gợi ý'),
+                ),
+              ),
+            ],
+            if (candidates.isEmpty)
+              Text(
+                range == null
+                    ? 'Bôi đen một cụm trong văn bản để phân tích.'
+                    : 'Chưa có gợi ý cho phần bôi đen này.',
+              ),
+            for (final item in candidates)
               Card(
                 child: ListTile(
-                  leading: Checkbox(
-                    semanticLabel: 'Chọn ${(item['word'] as Json)['surface']}',
-                    value: selected.contains(item['id']),
-                    onChanged: busy
-                        ? null
-                        : (checked) => setState(() {
-                            if (checked == true) {
-                              selected.add(item['id'] as String);
-                            } else {
-                              selected.remove(item['id']);
-                            }
-                          }),
+                  title: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilterChip(
+                      label: Text(
+                        '${(item['word'] as Json)['surface']} → ${(item['word'] as Json)['lemma']}',
+                      ),
+                      selected: selected.contains(item['id']),
+                      selectedColor: Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer,
+                      onSelected: busy
+                          ? null
+                          : (checked) => setState(() {
+                              if (checked) {
+                                selected.add(item['id'] as String);
+                              } else {
+                                selected.remove(item['id']);
+                              }
+                            }),
+                    ),
                   ),
-                  title: Text(
-                    '${(item['word'] as Json)['surface']} → ${(item['word'] as Json)['lemma']}',
-                  ),
-                  subtitle: Text((item['word'] as Json)['meaningVi'] as String),
+                  subtitle: _SuggestionReading(candidate: item),
                   trailing: IconButton(
                     tooltip: 'Sửa gợi ý ${(item['word'] as Json)['surface']}',
                     icon: const Icon(Icons.edit_outlined),
@@ -635,4 +686,34 @@ class _ScanPageState extends State<ScanPage> {
       ),
     ],
   );
+}
+
+class _SuggestionReading extends StatelessWidget {
+  const _SuggestionReading({required this.candidate});
+
+  final Json candidate;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = candidate['surfaceRomanization'] as String? ?? '';
+    final lemma = candidate['romanization'] as String? ?? '';
+    final reading = surface.isNotEmpty && lemma.isNotEmpty && surface != lemma
+        ? '$surface → $lemma'
+        : surface.isNotEmpty
+        ? surface
+        : lemma;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (reading.isNotEmpty)
+          Text(
+            reading,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        Text((candidate['word'] as Json)['meaningVi'] as String),
+      ],
+    );
+  }
 }

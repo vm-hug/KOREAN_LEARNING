@@ -93,7 +93,7 @@ class ReviewService {
         var duplicate=repo.existing(user,input.eventId());
         if (duplicate.isPresent()) {
             var review=duplicate.get();
-            if (!review.session().equals(input.sessionId()) || !review.result().cardId().equals(input.cardId())
+            if (review.clientCreatedAt()!=null || !review.session().equals(input.sessionId()) || !review.result().cardId().equals(input.cardId())
                     || review.rating()!=input.rating() || review.previousVersion()!=input.baseVersion()) {
                 throw conflict("Mã đánh giá đã dùng cho thao tác khác.");
             }
@@ -163,7 +163,7 @@ class ReviewService {
         return new Session(row.id(),row.deck(),row.mode(),row.started(),row.ended(),row.size(),pending,repo.summary(id));
     }
 
-    private int newRemaining(FirebaseIdentity identity, UUID user, Instant now) {
+    int newRemaining(FirebaseIdentity identity, UUID user, Instant now) {
         var settings=users.settings(identity);
         var zone=ZoneId.of(settings.timezone());
         LocalDate day=LocalDate.ofInstant(now,zone);

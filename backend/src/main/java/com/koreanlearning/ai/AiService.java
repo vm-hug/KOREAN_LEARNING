@@ -33,6 +33,8 @@ public class AiService {
     public record QuizDraft(List<QuizQuestion> questions, String provider, String model) {}
     public record Usage(String provider, String model, int ocrRemaining, int aiRemaining, boolean external) {}
 
+    private static final int MAX_ANALYSIS_TOKENS = 12;
+
     private final AiProvider provider;
     private final ObjectMapper json;
     private final JdbcClient jdbc;
@@ -86,25 +88,51 @@ public class AiService {
     public byte[] sampleImage() { return DemoAiProvider.sampleImage(); }
 
     public Analysis analyze(UUID user, UUID request, String text, String level, boolean consent) {
-        return run(user, request, ANALYZE_TEXT, Map.of("text",text,"level",level), null, consent, reply -> {
-            String translation = field(reply,"translationVi",9000,true);
-            var tokens = new ArrayList<Token>();
-            var seen = new HashSet<String>();
-            for (var item : array(reply,"tokens",12)) {
-                var word = suggestion(item.path("word"));
-                int start = index(item,"startOffset"), end = index(item,"endOffset");
-                if (!validSpan(text,start,end,word.surface())) {
-                    // A unique exact surface can be re-anchored when a provider miscounts UTF-16.
-                    start = text.indexOf(word.surface());
-                    if (start < 0 || start != text.lastIndexOf(word.surface())) throw AiProblems.invalidResponse();
-                    end = start + word.surface().length();
-                    if (!validSpan(text,start,end,word.surface())) throw AiProblems.invalidResponse();
+        return run(user, request, ANALYZE_TEXT, Map.of("text",text,"level",level), null, consent,
+                reply -> parseAnalysis(reply, text, provider.name(), provider.model()));
+    }
+
+    static Analysis parseAnalysis(JsonNode reply, String text, String provider, String model) {
+        String translation = field(reply, "translationVi", 9000, true);
+        return new Analysis(translation, analysisTokens(reply, text), provider, model);
+    }
+
+    private static List<Token> analysisTokens(JsonNode reply, String text) {
+        var tokens = new ArrayList<Token>();
+        var seen = new HashSet<String>();
+        var candidates = reply.path("tokens");
+        if (candidates.isArray()) {
+            for (var candidate : candidates) {
+                var token = analysisToken(candidate, text);
+                if (token != null && seen.add(token.startOffset() + ":" + token.endOffset())) {
+                    tokens.add(token);
+                    if (tokens.size() == MAX_ANALYSIS_TOKENS) break;
                 }
-                if (seen.add(start + ":" + end)) tokens.add(new Token(word,start,end));
             }
-            tokens.sort(java.util.Comparator.comparingInt(Token::startOffset));
-            return new Analysis(translation,List.copyOf(tokens),provider.name(),provider.model());
-        });
+        }
+        tokens.sort(java.util.Comparator.comparingInt(Token::startOffset));
+        return List.copyOf(tokens);
+    }
+
+    private static Token analysisToken(JsonNode item, String text) {
+        try {
+            var word = suggestion(item.path("word"));
+            int start = index(item, "startOffset"), end = index(item, "endOffset");
+            if (!validSpan(text, start, end, word.surface())) {
+                // Repair a wrong offset only when the exact surface has a single match.
+                start = text.indexOf(word.surface());
+                end = start + word.surface().length();
+                if (start != text.lastIndexOf(word.surface()) || !validSpan(text, start, end, word.surface())) {
+                    return null;
+                }
+            }
+            return new Token(word, start, end);
+        } catch (ApiFailure error) {
+            if (error.code().equals("AI_INVALID_RESPONSE") || error.code().equals("INVALID_LEARNING_TEXT")) {
+                return null;
+            }
+            throw error;
+        }
     }
 
     public WordSuggestion selection(UUID user, UUID request, String text, String surface, String level, boolean consent) {
@@ -113,6 +141,11 @@ public class AiService {
             if (!surface.equals(suggestion.surface())) throw AiProblems.invalidResponse();
             return suggestion;
         });
+    }
+
+    public List<Token> selectionTerms(UUID user, UUID request, String text, String surface, String level, boolean consent) {
+        return run(user, request, SELECT_TERMS, Map.of("text",text,"selection",surface,"level",level), null, consent,
+                reply -> analysisTokens(reply, surface));
     }
 
     public TutorReply tutor(UUID user, UUID request, String level, String scenario, List<TutorLine> history, boolean consent) {

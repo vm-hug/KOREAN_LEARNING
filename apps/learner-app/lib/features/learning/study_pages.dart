@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:platform_client/platform_client.dart';
 
+import 'review_flashcard.dart';
+
 class StudyHome extends StatefulWidget {
   const StudyHome({super.key, required this.session});
   final SessionController session;
@@ -31,88 +33,205 @@ class _StudyHomeState extends State<StudyHome> {
       final minutes = (stats['todayDurationSeconds'] as int) / 60;
       final goal = stats['dayMinutesGoal'] as int;
       return LearningContent(
-        title: 'Chào ${widget.session.profile?['displayName'] ?? 'bạn'}!',
-        maxWidth: 820,
+        title: 'Hôm nay học tiếng Hàn nhé!',
         children: [
-          Card(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Ôn tập hôm nay',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "${queue['dueCount']} thẻ đến hạn · ${queue['newCount']} thẻ mới có thể học",
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.play_arrow),
-                    label: Text(
-                      active != null ? 'Tiếp tục phiên ôn' : 'Bắt đầu ôn',
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final hero = SeoulPanel(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF233BBC), Color(0xFF3E63F0)],
+                ),
+                bordered: false,
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.style_outlined, color: Colors.white),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Ôn tập hôm nay',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.headlineMedium?.copyWith(color: Colors.white),
                     ),
-                    onPressed: active == null && available == 0
-                        ? null
-                        : () => context.go(
-                            active == null
-                                ? '/study'
-                                : '/study?session=$active',
+                    const SizedBox(height: 8),
+                    Text(
+                      "${queue['dueCount']} thẻ đến hạn · ${queue['newCount']} thẻ mới",
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: teal,
+                      ),
+                      icon: const Icon(Icons.play_arrow),
+                      label: Text(
+                        active != null ? 'Tiếp tục phiên ôn' : 'Bắt đầu ôn',
+                      ),
+                      onPressed: active == null && available == 0
+                          ? null
+                          : () => context.go(
+                              active == null
+                                  ? '/study'
+                                  : '/study?session=$active',
+                            ),
+                    ),
+                    if (active == null && available == 0)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 10),
+                        child: Text(
+                          'Thêm thẻ vào thư viện hoặc khám phá bộ thẻ trong Catalog.',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+              final goalCard = SeoulPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.local_fire_department_rounded,
+                          color: seoulWarm,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            "${stats['streak']} ngày học liên tiếp",
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                  ),
-                  if (active == null && available == 0)
-                    const Text(
-                      'Thêm thẻ vào thư viện hoặc khám phá bộ thẻ trong Catalog.',
+                        ),
+                      ],
                     ),
-                ],
-              ),
-            ),
+                    const SizedBox(height: 18),
+                    const Text('Mục tiêu hôm nay'),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${minutes.toStringAsFixed(1)} / $goal phút · ${stats['todayReviewed']} lượt ôn',
+                    ),
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(
+                      value: (minutes / goal).clamp(0.0, 1.0),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ],
+                ),
+              );
+              return constraints.maxWidth >= 690
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 5, child: hero),
+                        const SizedBox(width: 16),
+                        Expanded(flex: 3, child: goalCard),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [hero, const SizedBox(height: 12), goalCard],
+                    );
+            },
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Công cụ học tập',
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 10),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Mục tiêu hôm nay',
-                    style: Theme.of(context).textTheme.titleMedium,
+          LayoutBuilder(
+            builder: (context, constraints) => Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final shortcut in [
+                  (
+                    '/scan',
+                    'Quét và dịch chữ Hàn',
+                    Icons.document_scanner_outlined,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${minutes.toStringAsFixed(1)} / $goal phút · ${stats['todayReviewed']} lượt ôn',
+                  ('/skills', 'Luyện kỹ năng', Icons.school_outlined),
+                  (
+                    '/skills/weekly',
+                    'Kiểm tra tuần',
+                    Icons.fact_check_outlined,
                   ),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    value: (minutes / goal).clamp(0.0, 1.0),
+                  ('/purchases', 'Lịch sử mua', Icons.receipt_long_outlined),
+                  ('/tutor', 'Luyện với gia sư AI', Icons.forum_outlined),
+                  ('/decks', 'Thư viện bộ thẻ', Icons.style_outlined),
+                  (
+                    '/offline',
+                    'Ôn offline',
+                    Icons.download_for_offline_outlined,
                   ),
-                  const SizedBox(height: 8),
-                  Text("${stats['streak']} ngày học liên tiếp"),
-                ],
-              ),
+                  (
+                    '/vocabulary-import',
+                    'Nhập từ CSV hoặc Excel',
+                    Icons.upload_file_outlined,
+                  ),
+                  ('/dictionary', 'Tra từ vựng', Icons.translate),
+                  ('/mistakes', 'Sổ tay lỗi sai', Icons.fact_check_outlined),
+                  ('/reminders', 'Lịch nhắc học', Icons.notifications_none),
+                ])
+                  SizedBox(
+                    width: constraints.maxWidth >= 740
+                        ? (constraints.maxWidth - 24) / 3
+                        : (constraints.maxWidth >= 300
+                              ? (constraints.maxWidth - 12) / 2
+                              : constraints.maxWidth),
+                    child: Card(
+                      margin: EdgeInsets.zero,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => context.go(shortcut.$1),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  gradient:
+                                      shortcut.$1 == '/scan' ||
+                                          shortcut.$1 == '/tutor'
+                                      ? seoulAiGradient
+                                      : null,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  shortcut.$3,
+                                  size: 21,
+                                  color:
+                                      shortcut.$1 == '/scan' ||
+                                          shortcut.$1 == '/tutor'
+                                      ? Colors.white
+                                      : Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                shortcut.$2,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-          for (final shortcut in [
-            ('/scan', 'Quét và dịch chữ Hàn', Icons.document_scanner_outlined),
-            ('/tutor', 'Luyện với gia sư AI', Icons.forum_outlined),
-            ('/decks', 'Thư viện bộ thẻ', Icons.style_outlined),
-            ('/dictionary', 'Tra từ vựng', Icons.translate),
-            ('/mistakes', 'Sổ tay lỗi sai', Icons.fact_check_outlined),
-            ('/reminders', 'Lịch nhắc học', Icons.notifications_none),
-          ])
-            Card(
-              child: ListTile(
-                leading: Icon(shortcut.$3),
-                title: Text(shortcut.$2),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.go(shortcut.$1),
-              ),
-            ),
         ],
       );
     },
@@ -312,82 +431,47 @@ class _StudySessionPageState extends State<StudySessionPage> {
             if (card != null) ...[
               Text(cardDirections[card['direction']] ?? ''),
               const SizedBox(height: 8),
-              Card(
-                clipBehavior: Clip.antiAlias,
-                color: Theme.of(context).colorScheme.primaryContainer,
-                child: InkWell(
-                  onTap: busy || pendingEvent != null
-                      ? null
-                      : () => setState(() => flipped = !flipped),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 222),
-                    child: Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            flipped ? 'Mặt sau' : 'Mặt trước',
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            card[flipped ? 'back' : 'front'] as String,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                          if (flipped &&
-                              (card['exampleKo'] as String? ?? '')
-                                  .isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              card['exampleKo'] as String,
-                              textAlign: TextAlign.center,
-                            ),
-                            Text(
-                              card['exampleVi'] as String? ?? '',
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          Text(
-                            flipped
-                                ? 'Nhấn để xem mặt trước'
-                                : 'Nhấn để lật thẻ',
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              ReviewFlashcard(
+                key: ValueKey((id, card['cardId'], card['version'])),
+                card: card,
+                flipped: flipped,
+                onFlip: busy || pendingEvent != null
+                    ? null
+                    : () => setState(() => flipped = !flipped),
               ),
               if (flipped) ...[
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text('Thẻ văn bản · Chưa có âm thanh'),
-                ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final entry in ratings.entries)
-                      FilledButton.tonal(
-                        onPressed:
-                            busy ||
-                                (pendingEvent != null &&
-                                    pendingEvent!['rating'] != entry.key)
-                            ? null
-                            : () => rate(data, card, entry.key),
-                        child: Text(
-                          pendingEvent?['rating'] == entry.key && error != null
-                              ? 'Gửi lại · ${entry.value}'
-                              : entry.value,
-                        ),
-                      ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 525 ? 4 : 2;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final entry in ratings.entries)
+                          SizedBox(
+                            width:
+                                (constraints.maxWidth - (columns - 1) * 8) /
+                                columns,
+                            child: _RatingButton(
+                              rating: entry.key,
+                              newCard: card['state'] == 'NEW',
+                              label:
+                                  pendingEvent?['rating'] == entry.key &&
+                                      error != null
+                                  ? 'Gửi lại · ${entry.value}'
+                                  : entry.value,
+                              onPressed:
+                                  busy ||
+                                      (pendingEvent != null &&
+                                          pendingEvent!['rating'] != entry.key)
+                                  ? null
+                                  : () => rate(data, card, entry.key),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ],
@@ -407,6 +491,77 @@ class _StudySessionPageState extends State<StudySessionPage> {
       );
     },
   );
+}
+
+class _RatingButton extends StatelessWidget {
+  const _RatingButton({
+    required this.rating,
+    required this.newCard,
+    required this.label,
+    required this.onPressed,
+  });
+  final String rating;
+  final bool newCard;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final (accent, background, foreground, hint) = switch (rating) {
+      'AGAIN' => (
+        const Color(0xFFDC2626),
+        const Color(0xFFFEF2F2),
+        const Color(0xFF991B1B),
+        'Sau 1 phút',
+      ),
+      'HARD' => (
+        const Color(0xFFD97706),
+        const Color(0xFFFFFBEB),
+        const Color(0xFF92400E),
+        newCard ? 'Sau 10 phút' : 'Khoảng ôn ngắn',
+      ),
+      'GOOD' => (
+        const Color(0xFF059669),
+        const Color(0xFFECFDF5),
+        const Color(0xFF065F46),
+        newCard ? 'Sau 1 ngày' : 'Khoảng ôn vừa',
+      ),
+      _ => (
+        const Color(0xFF0284C7),
+        const Color(0xFFF0F9FF),
+        const Color(0xFF075985),
+        newCard ? 'Sau 4 ngày' : 'Khoảng ôn dài',
+      ),
+    };
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: dark
+            ? Color.alphaBlend(accent.withValues(alpha: .23), colors.surface)
+            : background,
+        foregroundColor: dark ? background : foreground,
+        side: BorderSide(color: accent.withValues(alpha: .28)),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+      ),
+      onPressed: onPressed,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            hint,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class StatisticsPage extends StatefulWidget {
@@ -529,6 +684,12 @@ class _MistakesPageState extends State<MistakesPage> {
       final items = jsonItems(data['items']);
       return LearningContent(
         title: 'Sổ tay lỗi sai',
+        actions: [
+          OutlinedButton(
+            onPressed: () => context.push('/mistakes/quiz'),
+            child: const Text('Lỗi luyện kỹ năng và kiểm tra tuần'),
+          ),
+        ],
         children: [
           if (items.isEmpty)
             const Text(

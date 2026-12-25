@@ -7,6 +7,9 @@ import com.koreanlearning.learning.LearningImportService;
 import com.koreanlearning.security.FirebaseIdentity;
 import com.koreanlearning.user.UserService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,11 +22,13 @@ class TutorController {
     private final TutorService tutor;
     private final AiService ai;
     private final UserService users;
+    private final LearnerQuizDrafts drafts;
 
-    TutorController(TutorService tutor,AiService ai,UserService users) {
+    TutorController(TutorService tutor,AiService ai,UserService users,LearnerQuizDrafts drafts) {
         this.tutor=tutor;
         this.ai=ai;
         this.users=users;
+        this.drafts=drafts;
     }
 
     @GetMapping("/usage")
@@ -67,4 +72,35 @@ class TutorController {
     AiService.QuizDraft quiz(@AuthenticationPrincipal FirebaseIdentity who,@Valid @RequestBody Quiz input) {
         return tutor.quiz(who,input);
     }
+
+    @PostMapping("/quiz-drafts/practice")
+    @ResponseStatus(HttpStatus.CREATED)
+    LearnerQuizDrafts.Draft createPractice(@AuthenticationPrincipal FirebaseIdentity who, @Valid @RequestBody Quiz input) {
+        return drafts.create(who, input);
+    }
+
+    @GetMapping("/quiz-drafts")
+    Page<LearnerQuizDrafts.Summary> savedDrafts(@AuthenticationPrincipal FirebaseIdentity who,
+                                               @RequestParam(defaultValue="0") int page,
+                                               @RequestParam(defaultValue="20") int size) {
+        return drafts.list(who, page, size);
+    }
+
+    @GetMapping("/quiz-drafts/{id}")
+    LearnerQuizDrafts.Draft practice(@AuthenticationPrincipal FirebaseIdentity who, @PathVariable UUID id) {
+        return drafts.get(who, id);
+    }
+
+    @PutMapping("/quiz-drafts/{id}/saved")
+    LearnerQuizDrafts.Draft savePractice(@AuthenticationPrincipal FirebaseIdentity who, @PathVariable UUID id) {
+        return drafts.save(who, id);
+    }
+
+    @PostMapping("/quiz-drafts/{id}/submit")
+    LearnerQuizDrafts.Report grade(@AuthenticationPrincipal FirebaseIdentity who, @PathVariable UUID id,
+                                   @Valid @RequestBody DraftAnswers input) {
+        return drafts.grade(who, id, input.answers());
+    }
+
+    record DraftAnswers(@NotNull @Size(min=1,max=5) List<@NotNull Integer> answers) {}
 }

@@ -17,19 +17,22 @@ class DeckRepository {
 
     private static final String SOURCE = """
             FROM decks d LEFT JOIN user_decks s ON s.deck_id=d.id AND s.user_id=:user
+            LEFT JOIN deck_sale_offers offer ON offer.deck_id=d.id
             """;
     private static final String COLUMNS = """
             d.*, s.user_id IS NOT NULL AS saved, coalesce(s.favorite,false) AS favorite,
+            offer.product_id,offer.price_minor,offer.currency,
+            EXISTS (SELECT 1 FROM study_paid_decks pd WHERE pd.user_id=:user AND pd.deck_id=d.id) AS purchased,
             (SELECT count(*) FROM deck_cards dc WHERE dc.deck_id=d.id) AS card_count
             """;
 
     record Deck(UUID id, UUID owner, UUID author, String title, String description, Level level, UUID categoryId,
                 UUID cover, Visibility visibility, Publication stage, Access access, int version, int cardCount,
-                boolean allowCopy, boolean saved, boolean favorite) {}
+                boolean allowCopy, boolean saved, boolean favorite, boolean purchased, Offer offer) {}
     record CardContent(UUID owner, UUID word, UUID meaning, Direction direction, String front, String back,
                        String exampleKo, String exampleVi) {}
     enum Scope {
-        LIBRARY("(d.owner_id=:user OR (d.owner_id IS NULL AND s.user_id IS NOT NULL)) AND d.publication_status='PUBLISHED'"),
+        LIBRARY("(d.owner_id=:user OR (d.owner_id IS NULL AND (s.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM study_paid_decks pd WHERE pd.user_id=:user AND pd.deck_id=d.id)))) AND d.publication_status='PUBLISHED'"),
         CATALOG("d.visibility='PUBLISHED_CATALOG' AND d.publication_status='PUBLISHED'"),
         STAFF("d.owner_id IS NULL");
 
@@ -43,7 +46,9 @@ class DeckRepository {
             rs.getObject("category_id", UUID.class), rs.getObject("cover_media_id", UUID.class),
             Visibility.valueOf(rs.getString("visibility")), Publication.valueOf(rs.getString("publication_status")),
             Access.valueOf(rs.getString("access_type")), rs.getInt("version"), rs.getInt("card_count"),
-            rs.getBoolean("allow_copy"), rs.getBoolean("saved"), rs.getBoolean("favorite"));
+            rs.getBoolean("allow_copy"), rs.getBoolean("saved"), rs.getBoolean("favorite"), rs.getBoolean("purchased"),
+            rs.getObject("product_id",UUID.class)==null ? null :
+                    new Offer(rs.getObject("product_id",UUID.class),rs.getLong("price_minor"),rs.getString("currency")));
 
     private final JdbcClient jdbc;
 
@@ -66,6 +71,24 @@ class DeckRepository {
     Optional<Deck> find(UUID id, UUID user, boolean lock) {
         return jdbc.sql("SELECT " + COLUMNS + SOURCE + "WHERE d.id=:id" + (lock ? " FOR UPDATE OF d" : ""))
                 .param("id",id).param("user",user).query(DECK).optional();
+    }
+
+    void cardsChanged(UUID deck) {
+        jdbc.sql("UPDATE decks SET version=version+1,updated_at=now() WHERE id=:id")
+                .param("id",deck).update();
+    }
+
+    Optional<java.time.Instant> paidOfflineExpiry(UUID user, UUID deck, java.time.Instant cutoff) {
+        return jdbc.sql("""
+                SELECT CASE WHEN bool_or(e.expires_at IS NULL) THEN :cutoff
+                       ELSE least(max(e.expires_at),:cutoff) END AS expires_at
+                FROM entitlements e JOIN products p ON p.id=e.product_id
+                WHERE e.user_id=:user AND p.deck_id=:deck AND e.status='ACTIVE'
+                  AND e.starts_at<=now() AND (e.expires_at IS NULL OR e.expires_at>now())
+                HAVING count(*)>0
+                """).param("user",user).param("deck",deck)
+                .param("cutoff",cutoff.atOffset(java.time.ZoneOffset.UTC))
+                .query((rs,n) -> rs.getObject("expires_at",java.time.OffsetDateTime.class).toInstant()).optional();
     }
 
     UUID insert(UUID owner, UUID author, Write input, Access access, Visibility visibility, boolean allowCopy) {

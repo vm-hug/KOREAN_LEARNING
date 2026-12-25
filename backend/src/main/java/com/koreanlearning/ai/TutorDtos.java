@@ -1,5 +1,6 @@
 package com.koreanlearning.ai;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.koreanlearning.learning.LearningImportService.Target;
 import com.koreanlearning.learning.WordSuggestion;
 import com.koreanlearning.user.UserAccount.Level;
@@ -21,8 +22,14 @@ final class TutorDtos {
     record Quiz(@NotNull UUID deckId, @Min(1) @Max(5) int count, boolean consent) {}
 
     record Conversation(UUID id, String title, Level level, Scenario scenario, Instant updatedAt, Instant retentionAt) {}
+    record Reading(String surfaceRomanization, String romanization) {}
     record Message(UUID id, UUID requestId, String role, String text, List<WordSuggestion> suggestions,
-                   String provider, String model, Status status, String errorCode, Instant createdAt) {}
+                   String provider, String model, Status status, String errorCode, Instant createdAt) {
+        @JsonProperty("suggestionReadings")
+        public List<Reading> suggestionReadings() {
+            return suggestions.stream().map(word -> new Reading(word.surfaceRomanization(), word.romanization())).toList();
+        }
+    }
     record Detail(Conversation conversation, List<Message> messages) {}
     record Turn(UUID requestId, Status status, Message message) {}
 }

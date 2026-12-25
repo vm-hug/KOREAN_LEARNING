@@ -76,6 +76,12 @@ class ScanController {
         return scans.select(who,id,input);
     }
 
+    @PostMapping("/{id}/candidates/selection")
+    SelectionResult selectTerms(@AuthenticationPrincipal FirebaseIdentity who, @PathVariable UUID id,
+                                @Valid @RequestBody Selection input) {
+        return scans.selectTerms(who, id, input);
+    }
+
     @PatchMapping("/{id}/candidates/{candidateId}")
     Candidate editCandidate(@AuthenticationPrincipal FirebaseIdentity who,@PathVariable UUID id,@PathVariable UUID candidateId,
                             @Valid @RequestBody CandidateEdit input) { return scans.editCandidate(who,id,candidateId,input); }

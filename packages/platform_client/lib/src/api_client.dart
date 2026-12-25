@@ -98,9 +98,12 @@ class PlatformClient {
     (options) => _http.get(path, queryParameters: query, options: options),
   );
 
-  Future<List<Map<String, dynamic>>> getList(String path) async {
+  Future<List<Map<String, dynamic>>> getList(
+    String path, {
+    Map<String, dynamic>? query,
+  }) async {
     final values = await _request<List<dynamic>>(
-      (options) => _http.get(path, options: options),
+      (options) => _http.get(path, queryParameters: query, options: options),
     );
     return values.cast<Map<String, dynamic>>();
   }
@@ -152,18 +155,68 @@ class PlatformClient {
 
   Future<Uint8List> image(String id) => imageAt('/api/v1/media/$id/content');
 
-  Future<Uint8List> imageAt(String path) async {
+  Future<Uint8List> imageAt(String path) => getBytes(path);
+
+  Future<Uint8List> getBytes(String path, {Map<String, dynamic>? query}) async {
     final bytes = await _request<List<int>>(
       (options) => _http.get(
         path,
+        queryParameters: query,
         options: options.copyWith(responseType: ResponseType.bytes),
       ),
     );
     return Uint8List.fromList(bytes);
   }
 
+  Future<Uint8List> postBytes(String path, Map<String, dynamic> data) async {
+    final bytes = await _request<List<int>>(
+      (options) => _http.post(
+        path,
+        data: data,
+        options: options.copyWith(responseType: ResponseType.bytes),
+      ),
+    );
+    return Uint8List.fromList(bytes);
+  }
+
+  Future<Map<String, dynamic>> uploadWav(
+    String path,
+    Uint8List data,
+    String filename, {
+    required int version,
+  }) => _request(
+    (options) => _http.post(
+      path,
+      queryParameters: {'version': version},
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes(
+          data,
+          filename: filename,
+          contentType: DioMediaType('audio', 'wav'),
+        ),
+      }),
+      options: options,
+    ),
+  );
+
   Future<Map<String, dynamic>> uploadAvatar(Uint8List bytes, String filename) =>
       uploadImage(bytes, filename, purpose: 'AVATAR');
+
+  Future<Map<String, dynamic>> postFile(
+    String path,
+    Uint8List bytes,
+    String filename, {
+    Map<String, dynamic>? query,
+  }) => _request(
+    (options) => _http.post(
+      path,
+      queryParameters: query,
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes(bytes, filename: filename),
+      }),
+      options: options,
+    ),
+  );
 
   Future<Map<String, dynamic>> uploadImage(
     Uint8List bytes,

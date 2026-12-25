@@ -8,16 +8,26 @@ const learningLevels = {
   'INTERMEDIATE': 'Trung cấp',
   'ADVANCED': 'Cao cấp',
 };
-const wordParts = {
+const basicWordParts = {
   'NOUN': 'Danh từ',
   'VERB': 'Động từ',
   'ADJECTIVE': 'Tính từ',
-  'ADVERB': 'Trạng từ',
+  'ADVERB': 'Phó từ',
   'PARTICLE': 'Trợ từ',
   'PRONOUN': 'Đại từ',
   'NUMERAL': 'Số từ',
   'PHRASE': 'Cụm từ',
   'OTHER': 'Khác',
+};
+const wordParts = {
+  ...basicWordParts,
+  'INTERJECTION': 'Thán từ',
+  'BOUND_NOUN': 'Danh từ phụ thuộc (đơn vị)',
+  'NOUN_PHRASE': 'Cụm danh từ',
+  'VERB_PHRASE': 'Cụm từ / biểu đạt động từ',
+  'ADJECTIVE_PHRASE': 'Cụm từ / biểu đạt tính chất',
+  'ADVERBIAL_EXPRESSION': 'Cụm từ có chức năng phó từ',
+  'EXPRESSION': 'Biểu đạt giao tiếp',
 };
 const cardDirections = {'KO_VI': 'Hàn → Việt', 'VI_KO': 'Việt → Hàn'};
 const publicationLabels = {
@@ -41,7 +51,7 @@ class LearningContent extends StatelessWidget {
     required this.title,
     required this.children,
     this.actions = const [],
-    this.maxWidth = 960,
+    this.maxWidth = 1080,
   });
   final String title;
   final List<Widget> children;
@@ -54,7 +64,7 @@ class LearningContent extends StatelessWidget {
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+        padding: const EdgeInsets.fromLTRB(18, 24, 18, 40),
         children: [
           Text(title, style: Theme.of(context).textTheme.headlineMedium),
           if (actions.isNotEmpty) ...[

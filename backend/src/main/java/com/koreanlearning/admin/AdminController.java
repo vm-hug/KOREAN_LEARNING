@@ -30,6 +30,14 @@ class AdminController {
         return new StaffSession(account.id(), account.email(), account.role());
     }
 
+    @GetMapping("/dashboard")
+    AdminDashboard dashboard(@AuthenticationPrincipal FirebaseIdentity identity,
+                             @RequestParam(defaultValue = "7") int days,
+                             @RequestParam(defaultValue = "0") int page,
+                             @RequestParam(defaultValue = "10") int size) {
+        return admin.dashboard(identity, days, page, size);
+    }
+
     @GetMapping("/users")
     Page<ManagedUser> users(@AuthenticationPrincipal FirebaseIdentity identity, @RequestParam(defaultValue = "") String q,
                            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {

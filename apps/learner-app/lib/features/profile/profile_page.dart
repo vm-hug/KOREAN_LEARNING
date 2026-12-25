@@ -44,6 +44,7 @@ class _ProfilePageState extends State<ProfilePage> {
               icon: const Icon(Icons.arrow_back),
             ),
       actions: [
+        const ThemeToggleButton(),
         IconButton(
           tooltip: 'Đăng xuất',
           onPressed: () => learningAction(
@@ -224,9 +225,14 @@ class _ProfileFormState extends State<_ProfileForm> {
                 ],
               )
             else
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Email đã xác minh', style: TextStyle(color: teal)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Email đã xác minh',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
               ),
             const SizedBox(height: 16),
             TextFormField(

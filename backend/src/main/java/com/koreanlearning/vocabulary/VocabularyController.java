@@ -3,12 +3,16 @@ package com.koreanlearning.vocabulary;
 import static com.koreanlearning.vocabulary.WordDtos.*;
 
 import com.koreanlearning.common.Page;
+import com.koreanlearning.media.MediaService;
 import com.koreanlearning.security.FirebaseIdentity;
 import com.koreanlearning.user.UserAccount.Level;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,8 +45,9 @@ class VocabularyController {
 
     @GetMapping("/admin/words")
     Page<Summary> adminWords(@AuthenticationPrincipal FirebaseIdentity identity, @RequestParam(defaultValue = "") String q,
+                             @RequestParam(required = false) UUID category,
                              @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return words.list(identity, true, q, null, null, null, false, page, size);
+        return words.list(identity, true, q, null, null, category, false, page, size);
     }
 
     @GetMapping("/words/{id}")
@@ -53,6 +58,27 @@ class VocabularyController {
     @GetMapping("/admin/words/{id}")
     Detail adminDetail(@AuthenticationPrincipal FirebaseIdentity identity, @PathVariable UUID id) {
         return words.detail(identity, id, true);
+    }
+
+    @GetMapping("/words/{id}/illustration")
+    ResponseEntity<byte[]> illustration(@AuthenticationPrincipal FirebaseIdentity identity, @PathVariable UUID id) {
+        return image(words.illustration(identity, id, false));
+    }
+
+    @GetMapping("/admin/words/{id}/illustration")
+    ResponseEntity<byte[]> adminIllustration(@AuthenticationPrincipal FirebaseIdentity identity, @PathVariable UUID id) {
+        return image(words.illustration(identity, id, true));
+    }
+
+    @PutMapping("/admin/words/{id}/illustration")
+    Detail setIllustration(@AuthenticationPrincipal FirebaseIdentity identity, @PathVariable UUID id,
+                           @Valid @RequestBody Illustration body) {
+        return words.setIllustration(identity, id, body);
+    }
+
+    private static ResponseEntity<byte[]> image(MediaService.CoverImage content) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(content.type())).body(content.content());
     }
 
     @PostMapping("/words")

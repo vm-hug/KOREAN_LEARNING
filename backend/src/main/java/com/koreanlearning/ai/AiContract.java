@@ -35,6 +35,14 @@ final class AiContract {
                     Chỉ phân tích surface trong field selection của văn bản text, giữ mặt chữ chính xác.
                     Dùng nguyên thể phù hợp nhất hoặc chính mặt chữ nếu không chắc.
                     """;
+            case SELECT_TERMS -> """
+                    Đọc text để hiểu ngữ cảnh và chỉ tìm từ hoặc cụm có nghĩa bên trong selection.
+                    Nếu vùng chọn có nhiều thành phần hữu ích, tách chúng thành các gợi ý riêng để học viên
+                    có thể lưu từng mục. Có thể thêm cả cụm cố định nếu nghĩa của nó hữu ích.
+                    Dùng tối đa 12 gợi ý, bỏ trợ từ và dấu câu đứng riêng. Giữ surface nguyên văn
+                    trong selection. startOffset và endOffset tính theo UTF-16 từ đầu selection (0),
+                    không tính từ đầu text. Dùng nguyên thể tiếng Hàn và nghĩa tiếng Việt theo ngữ cảnh.
+                    """;
             case TUTOR_CHAT -> """
                     Hội thoại theo level và scenario, giải thích bằng tiếng Việt, có câu tiếng Hàn.
                     Khi cần, sửa lỗi, giải thích kính ngữ hoặc ngữ pháp và gợi ý cách nói tự nhiên.
@@ -53,6 +61,7 @@ final class AiContract {
             case OCR -> object(Map.of("text", STRING));
             case ANALYZE_TEXT -> object(Map.of("translationVi", STRING, "tokens", array(TOKEN)));
             case SELECT_PHRASE -> WORD;
+            case SELECT_TERMS -> object(Map.of("tokens", array(TOKEN)));
             case TUTOR_CHAT -> object(Map.of("reply", STRING, "suggestions", array(WORD)));
             case GENERATE_QUIZ -> object(Map.of("questions", array(QUESTION)));
         };

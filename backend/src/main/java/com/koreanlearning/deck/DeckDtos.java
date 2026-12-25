@@ -14,10 +14,12 @@ final class DeckDtos {
                  @NotNull Level level, UUID categoryId, UUID coverMediaId, Access accessType,
                  Visibility visibility, Boolean allowCopy, Integer version) {}
 
+    record Offer(UUID productId, long priceMinor, String currency) {}
+
     record Summary(UUID id, String title, String description, Level level, UUID categoryId, UUID coverMediaId,
                    Visibility visibility, Publication status, Access accessType, int version, int cardCount,
                    boolean owner, boolean editable, boolean canStudy, boolean allowCopy, boolean canCopy,
-                   boolean saved, boolean favorite) {}
+                   boolean saved, boolean favorite, boolean purchased, Offer offer) {}
 
     record Card(UUID id, UUID wordId, Direction direction, String front, String back, String exampleKo,
                 String exampleVi, int position, boolean preview) {}

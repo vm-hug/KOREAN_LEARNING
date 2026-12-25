@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.RejectedExecutionException;
@@ -32,6 +33,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 class ScanService {
+    private static final int MAX_CANDIDATES = 40;
+
     private final ScanRepository repo;
     private final AiService ai;
     private final UserService users;
@@ -151,19 +154,65 @@ class ScanService {
         var existing=result.candidates().stream().filter(c -> c.startOffset()==input.startOffset()
                 && c.endOffset()==input.endOffset()).findFirst();
         if (existing.isPresent()) return existing.get();
-        if (input.startOffset()>=input.endOffset() || input.endOffset()>row.text().length()
-                || input.endOffset()-input.startOffset()>100) throw invalid("Vùng chọn không hợp lệ.");
-        String surface=row.text().substring(input.startOffset(),input.endOffset());
-        if (!surface.equals(surface.strip()) || !WordSuggestion.hasHangul(surface)
-                || !AiService.validSpan(row.text(),input.startOffset(),input.endOffset(),surface)) {
-            throw invalid("Cần bôi đen một cụm chữ Hàn, không kèm khoảng trắng ở đầu hoặc cuối.");
-        }
+        String surface = selectedText(row.text(), input);
         WordSuggestion word=ai.selection(actor.id(),UUID.randomUUID(),row.text(),surface,level(actor),input.consent());
         return transactions.execute(tx -> {
             var current=requireResult(locked(actor.id(),id,input.revision()));
-            if (current.candidates().size()>=40) throw invalid("Mỗi bản quét có tối đa 40 cụm từ.");
+            if (current.candidates().size()>=MAX_CANDIDATES) throw invalid("Mỗi bản quét có tối đa 40 cụm từ.");
             return repo.add(current.id(),word,input.startOffset(),input.endOffset());
         });
+    }
+
+    SelectionResult selectTerms(FirebaseIdentity who, UUID id, Selection input) {
+        var actor = users.active(who);
+        var row = find(actor.id(), id, false);
+        version(row, input.revision());
+        var result = requireResult(row);
+        String surface = selectedText(row.text(), input);
+        if (result.candidates().size() >= MAX_CANDIDATES) {
+            var existing = candidatesInSelection(result, input);
+            if (existing.isEmpty()) throw invalid("Mỗi bản quét có tối đa 40 cụm từ.");
+            return new SelectionResult(existing);
+        }
+        var tokens = ai.selectionTerms(actor.id(), UUID.randomUUID(), row.text(), surface, level(actor),
+                input.consent());
+        return transactions.execute(tx -> {
+            var current = requireResult(locked(actor.id(), id, input.revision()));
+            int remaining = MAX_CANDIDATES - current.candidates().size();
+            for (var token : tokens) {
+                if (remaining == 0) break;
+                int start = input.startOffset() + token.startOffset();
+                int end = input.startOffset() + token.endOffset();
+                boolean exists = current.candidates().stream()
+                        .anyMatch(candidate -> candidate.startOffset() == start && candidate.endOffset() == end);
+                if (!exists) {
+                    repo.add(current.id(), token.word(), start, end);
+                    remaining--;
+                }
+            }
+            var updated = repo.result(id, input.revision()).orElseThrow(ScanService::missing);
+            return new SelectionResult(candidatesInSelection(updated, input));
+        });
+    }
+
+    private static List<Candidate> candidatesInSelection(Result result, Selection input) {
+        return result.candidates().stream()
+                .filter(candidate -> candidate.startOffset() >= input.startOffset()
+                        && candidate.endOffset() <= input.endOffset())
+                .toList();
+    }
+
+    private static String selectedText(String text, Selection input) {
+        int start = input.startOffset(), end = input.endOffset();
+        if (start < 0 || start >= end || end > text.length() || end - start > 100) {
+            throw invalid("Vùng chọn không hợp lệ.");
+        }
+        String surface = text.substring(start, end);
+        if (!surface.equals(surface.strip()) || !WordSuggestion.hasHangul(surface)
+                || !AiService.validSpan(text, start, end, surface)) {
+            throw invalid("Cần bôi đen chữ Hàn, không kèm khoảng trắng ở đầu hoặc cuối.");
+        }
+        return surface;
     }
 
     @Transactional
@@ -179,7 +228,7 @@ class ScanService {
     LearningImportService.Result save(FirebaseIdentity who, UUID id, Save input) {
         var result=requireResult(locked(users.active(who).id(),id,input.revision()));
         var words=input.candidateIds().stream().distinct().map(candidate -> requireCandidate(result,candidate).word()).toList();
-        return imports.save(who,id,input.requestId(),input,words,input.target());
+        return imports.saveWithRomanization(who,id,input.requestId(),input,words,input.target());
     }
 
     @Transactional

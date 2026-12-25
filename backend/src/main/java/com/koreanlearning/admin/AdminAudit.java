@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class AdminAudit {
 
-    public enum Content { WORD, DECK }
+    public enum Content { WORD, DECK, GRAMMAR, EXERCISE, STORY, TOPIK }
 
     private final JdbcClient jdbc;
 
@@ -39,6 +39,13 @@ public class AdminAudit {
                     'previousStatus', cast(:previousStatus as text), 'status', cast(:status as text)))
                 """).param("actor", actorId).param("entity", content.name()).param("target", id)
                 .param("previousStatus", before.name()).param("status", after.name()).update();
+    }
+
+    public void recordCommerce(UUID actor, String action, String entity, UUID id) {
+        jdbc.sql("""
+                INSERT INTO audit_logs(actor_id,action,entity_type,entity_id)
+                VALUES (:actor,:action,:entity,:id)
+                """).param("actor",actor).param("action",action).param("entity",entity).param("id",id).update();
     }
 
     Page<AuditEvent> list(int page, int size) {
