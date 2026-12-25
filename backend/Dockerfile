@@ -1,10 +1,9 @@
-FROM eclipse-temurin:21-jdk AS build
+FROM maven:3.9.13-eclipse-temurin-21 AS build
 WORKDIR /build
-COPY .mvn .mvn
-COPY mvnw pom.xml ./
-RUN ./mvnw -B -ntp dependency:go-offline
+COPY pom.xml ./
+RUN mvn -B -ntp dependency:go-offline
 COPY src src
-RUN ./mvnw -B -ntp package -DskipTests
+RUN mvn -B -ntp package -DskipTests
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
