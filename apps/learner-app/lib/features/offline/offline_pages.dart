@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:platform_client/platform_client.dart';
 
+import '../../app/learning_navigation.dart';
 import '../assistant/assistant_ui.dart' show assistantRequestId;
+import '../learning/review_flashcard.dart';
 import 'offline_store.dart';
 
 const _packsPath = '$learningApi/review/offline-packs';
@@ -176,7 +178,13 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ôn offline')),
+    appBar: AppBar(
+      title: const Text('Ôn offline'),
+      automaticallyImplyLeading: false,
+      leading: session.phase == SessionPhase.ready
+          ? const LearningToolBackButton(fallback: '/home')
+          : null,
+    ),
     body: LearningContent(
       title: 'Gói ôn trên thiết bị',
       actions: [
@@ -185,20 +193,11 @@ class _OfflineLibraryPageState extends State<OfflineLibraryPage> {
           icon: const Icon(Icons.sync),
           label: Text(syncing ? 'Đang đồng bộ…' : 'Đồng bộ ngay'),
         ),
-        TextButton(
-          onPressed: () {
-            if (session.phase == SessionPhase.ready) {
-              context.go('/home');
-            } else {
-              unawaited(session.retry());
-            }
-          },
-          child: Text(
-            session.phase == SessionPhase.ready
-                ? 'Trang học'
-                : 'Kiểm tra kết nối',
+        if (session.phase != SessionPhase.ready)
+          TextButton(
+            onPressed: () => unawaited(session.retry()),
+            child: const Text('Kiểm tra kết nối'),
           ),
-        ),
         if (session.phase == SessionPhase.offline)
           TextButton(onPressed: signOut, child: const Text('Đăng xuất')),
       ],
@@ -384,7 +383,10 @@ class _OfflineStudyPageState extends State<OfflineStudyPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Phiên ôn offline'),
-      leading: BackButton(onPressed: back),
+      automaticallyImplyLeading: false,
+      leading: showDetailBackAction(context)
+          ? BackButton(onPressed: back)
+          : null,
     ),
     body: LearningLoad(
       future: data,
@@ -408,27 +410,13 @@ class _OfflineStudyPageState extends State<OfflineStudyPage> {
           title: pack.title,
           children: [
             Text('Còn ${cards.length}/${pack.cards.length} thẻ'),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  children: [
-                    Text(
-                      card['front'] as String,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    if (flipped) ...[
-                      const Divider(),
-                      Text(card['back'] as String),
-                    ],
-                    if (!flipped)
-                      TextButton(
-                        onPressed: () => setState(() => flipped = true),
-                        child: const Text('Lật thẻ'),
-                      ),
-                  ],
-                ),
-              ),
+            ReviewFlashcard(
+              key: ValueKey(card['cardId']),
+              card: card,
+              flipped: flipped,
+              onFlip: recording
+                  ? null
+                  : () => setState(() => flipped = !flipped),
             ),
             if (flipped)
               Wrap(

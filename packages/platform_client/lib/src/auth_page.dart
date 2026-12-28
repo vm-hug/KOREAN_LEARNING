@@ -215,7 +215,7 @@ class _AuthPageState extends State<AuthPage> {
                                   ),
                           ),
                           if (widget.mode == AuthMode.signIn) ...[
-                            if (AppConfig.supportsGoogleSignIn) ...[
+                            if (widget.session.supportsGoogleSignIn) ...[
                               const SizedBox(height: 8),
                               OutlinedButton(
                                 onPressed: _working

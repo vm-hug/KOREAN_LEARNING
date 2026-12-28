@@ -93,7 +93,11 @@ class _SkillCatalogPageState extends State<SkillCatalogPage> {
     },
   );
 
-  void refresh() => setState(() => data = load());
+  void refresh() {
+    setState(() {
+      data = load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) => LearningContent(
@@ -172,14 +176,18 @@ class _GrammarLessonPageState extends State<GrammarLessonPage> {
   String get path => '$learningApi/grammar/lessons/${widget.id}';
   Future<Json> load() => widget.api.get(path);
 
-  Future<void> complete() async {
+  Future<void> complete(Json row) async {
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      await widget.api.post('$path/complete');
-      if (mounted) setState(() => data = load());
+      final lesson = await widget.api.post('$path/complete');
+      if (mounted) {
+        setState(() {
+          data = Future.value({...row, 'lesson': lesson});
+        });
+      }
     } catch (failure) {
       if (mounted) setState(() => error = apiMessage(failure));
     } finally {
@@ -190,7 +198,9 @@ class _GrammarLessonPageState extends State<GrammarLessonPage> {
   @override
   Widget build(BuildContext context) => LearningLoad(
     future: data,
-    retry: () => setState(() => data = load()),
+    retry: () => setState(() {
+      data = load();
+    }),
     builder: (row) {
       final lesson = row['lesson'] as Json;
       return LearningContent(
@@ -249,7 +259,7 @@ class _GrammarLessonPageState extends State<GrammarLessonPage> {
             child: FilledButton(
               onPressed: busy || lesson['completedAt'] != null
                   ? null
-                  : complete,
+                  : () => complete(row),
               child: Text(
                 lesson['completedAt'] != null
                     ? 'Đã hoàn thành'

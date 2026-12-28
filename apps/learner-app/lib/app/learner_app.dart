@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import '../features/assistant/assistant_ui.dart';
 import '../features/assistant/quiz_draft_page.dart';
 import '../features/assistant/scan_page.dart';
 import '../features/assistant/tutor_page.dart';
+import '../features/auth/ios_google_sign_in.dart';
 import '../features/commerce/purchase_pages.dart';
 import '../features/profile/profile_page.dart';
 import '../features/offline/offline_pages.dart';
@@ -20,8 +22,11 @@ import '../features/skills/writing_page.dart';
 import '../features/skills/weekly_pages.dart';
 import '../features/learning/push_device.dart';
 import '../features/learning/reminders_page.dart';
+import '../features/learning/statistics_page.dart';
+import '../features/learning/study_home.dart';
 import '../features/learning/study_pages.dart';
 import 'launch_transition.dart';
+import 'learning_navigation.dart';
 
 final platformClientProvider = Provider<PlatformClient>(
   (ref) => throw StateError('Khởi tạo PlatformClient trước khi chạy app.'),
@@ -40,6 +45,12 @@ final _sessionProvider = Provider<SessionController>((ref) {
     api,
     hasOfflineData: (uid) => store.hasLocalData(offlineOwner(api, uid)),
     clearOfflineData: store.clear,
+    nativeGoogleSignIn:
+        !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.iOS &&
+            !AppConfig.usesEmulator
+        ? signInToGoogleOnIos
+        : null,
   );
   ref.onDispose(session.dispose);
   return session;
@@ -137,12 +148,16 @@ final _routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       ShellRoute(
-        builder: (context, state, child) =>
-            _LearningShell(path: state.uri.path, push: push, child: child),
+        builder: (context, state, child) => _LearningShell(
+          path: state.uri.path,
+          backPath: learningToolBackPath(state.uri),
+          push: push,
+          child: child,
+        ),
         routes: [
           GoRoute(
             path: '/home',
-            builder: (context, state) => StudyHome(session: session),
+            builder: (context, state) => StudyHome(api: session.api),
           ),
           GoRoute(
             path: '/dictionary',
@@ -151,6 +166,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
               api: session.api,
               initialQuery: state.uri.queryParameters['q'] ?? '',
               initialCategory: state.uri.queryParameters['category'],
+              initialSaved: state.uri.queryParameters['saved'] == 'true',
             ),
           ),
           GoRoute(
@@ -187,6 +203,7 @@ final _routerProvider = Provider<GoRouter>((ref) {
 
                 goBack: () =>
                     context.canPop() ? context.pop() : context.go('/decks'),
+                showBackAction: showDetailBackAction(context),
                 startStudy: (order, direction) => context.go(
                   Uri(
                     path: '/study',
@@ -412,10 +429,12 @@ class LearnerApp extends ConsumerWidget {
 class _LearningShell extends StatefulWidget {
   const _LearningShell({
     required this.path,
+    required this.backPath,
     required this.push,
     required this.child,
   });
   final String path;
+  final String? backPath;
   final PushDevice push;
   final Widget child;
 
@@ -469,6 +488,7 @@ class _LearningShellState extends State<_LearningShell> {
         ? links.length - 1
         : matched.clamp(0, links.length - 1);
     final wide = MediaQuery.sizeOf(context).width >= 1024;
+    final backPath = widget.backPath;
     final focused =
         widget.path == '/study' ||
         [
@@ -479,6 +499,10 @@ class _LearningShellState extends State<_LearningShell> {
         ].any(widget.path.startsWith);
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: backPath == null
+            ? null
+            : LearningToolBackButton(fallback: backPath),
         title: const Text(
           'Học Hàn',
           style: TextStyle(fontWeight: FontWeight.w700),

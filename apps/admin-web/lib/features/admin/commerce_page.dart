@@ -352,6 +352,7 @@ class _ProductEditorState extends State<_ProductEditor> {
     title: widget.product == null ? 'Tạo sản phẩm' : 'Sửa sản phẩm',
     fields: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
       children: [
         if (widget.product == null)
           DropdownButtonFormField<String>(

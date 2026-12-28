@@ -51,6 +51,57 @@ void main() {
     expect(find.widgetWithText(ListTile, '1 câu'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Trên iPhone, vuốt mép trái từ đề nháp về màn công cụ', (
+    tester,
+  ) async {
+    final api = _QuizApi();
+    final router = GoRouter(
+      initialLocation: '/quiz-drafts',
+      routes: [
+        ShellRoute(
+          builder: (_, _, child) => Scaffold(
+            appBar: AppBar(automaticallyImplyLeading: false),
+            body: child,
+          ),
+          routes: [
+            GoRoute(
+              path: '/quiz-drafts',
+              builder: (context, _) => SizedBox.expand(
+                child: Center(
+                  child: TextButton(
+                    onPressed: () => context.push('/quiz-drafts/draft-id'),
+                    child: const Text('Mở đề đã tạo'),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/quiz-drafts/:id',
+              builder: (_, _) =>
+                  QuizDraftPracticePage(api: api, id: 'draft-id'),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: ThemeData(platform: TargetPlatform.iOS),
+        routerConfig: router,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mở đề đã tạo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Đã chọn 0/1 câu'), findsOneWidget);
+    expect(find.text('Tạo đề nháp'), findsNothing);
+    await tester.dragFrom(const Offset(2, 300), const Offset(700, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Mở đề đã tạo'), findsOneWidget);
+  });
 }
 
 class _QuizApi extends Fake implements PlatformClient {

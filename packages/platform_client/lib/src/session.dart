@@ -13,6 +13,7 @@ class SessionController extends ChangeNotifier {
     this.staffPortal = false,
     this.hasOfflineData,
     this.clearOfflineData,
+    this.nativeGoogleSignIn,
   }) {
     _subscription = api.auth.authStateChanges().listen(_load, onError: _fail);
   }
@@ -21,6 +22,7 @@ class SessionController extends ChangeNotifier {
   final bool staffPortal;
   final Future<bool> Function(String uid)? hasOfflineData;
   final Future<void> Function()? clearOfflineData;
+  final Future<AuthCredential?> Function()? nativeGoogleSignIn;
   late final StreamSubscription<User?> _subscription;
   SessionPhase phase = SessionPhase.checking;
   Map<String, dynamic>? profile;
@@ -98,7 +100,14 @@ class SessionController extends ChangeNotifier {
     await api.auth.signInWithEmailAndPassword(email: email, password: password);
   }
 
+  bool get supportsGoogleSignIn => kIsWeb || nativeGoogleSignIn != null;
+
   Future<void> signInWithGoogle() async {
+    if (nativeGoogleSignIn case final signIn?) {
+      final credential = await signIn();
+      if (credential != null) await api.auth.signInWithCredential(credential);
+      return;
+    }
     final provider = GoogleAuthProvider()
       ..setCustomParameters({'prompt': 'select_account'});
     await api.auth.signInWithPopup(provider);

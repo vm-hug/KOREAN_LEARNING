@@ -74,4 +74,52 @@ void main() {
     await tester.tap(find.text('학교'));
     expect(flips, 1);
   });
+
+  testWidgets('Thẻ xoay sang mặt nghĩa có ví dụ tô màu và giữ chiều cao', (
+    tester,
+  ) async {
+    var flipped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => ReviewFlashcard(
+              card: const {
+                'direction': 'KO_VI',
+                'front': '책장',
+                'back': 'kệ sách',
+                'romanization': 'chaek-jang',
+                'exampleKo': '📚 책장에 넣어요.',
+                'exampleVi': 'Đặt lên kệ sách.',
+                'exampleHighlightStart': 3,
+                'exampleHighlightEnd': 5,
+              },
+              flipped: flipped,
+              onFlip: () => setState(() => flipped = !flipped),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('chaek-jang'), findsOneWidget);
+    expect(find.text('kệ sách'), findsNothing);
+    final size = tester.getSize(find.byType(Card));
+    await tester.tap(find.text('책장'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final transform = tester.widget<Transform>(
+      find
+          .ancestor(of: find.byType(Card), matching: find.byType(Transform))
+          .first,
+    );
+    expect(transform.transform.entry(0, 2).abs(), greaterThan(0.01));
+    await tester.pumpAndSettle();
+    expect(find.text('kệ sách'), findsOneWidget);
+    expect(find.text('chaek-jang'), findsNothing);
+    expect(tester.getSize(find.byType(Card)), size);
+    final example = tester.widget<Text>(find.text('📚 책장에 넣어요.'));
+    final phrase = (example.textSpan! as TextSpan).children![1] as TextSpan;
+    expect(phrase.text, '책장');
+    expect(phrase.style?.fontWeight, FontWeight.w700);
+  });
 }

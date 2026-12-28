@@ -338,7 +338,7 @@ Future<Json?> editLearningDeck(
   String? coverError;
   final path = '$learningApi/${staff ? 'admin/' : ''}decks';
   try {
-    return await showDialog<Json>(
+    final route = DialogRoute<Json>(
       context: context,
       barrierDismissible: false,
       builder: (context) => LearningDialog(
@@ -475,6 +475,9 @@ Future<Json?> editLearningDeck(
         },
       ),
     );
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
+    return result;
   } finally {
     title.dispose();
     description.dispose();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:platform_client/platform_client.dart';
 
+import '../../app/learning_navigation.dart';
 import 'assistant_ui.dart';
 
 const _drafts = '$learningApi/ai/quiz-drafts';
@@ -249,11 +250,12 @@ class _QuizDraftPracticePageState extends State<QuizDraftPracticePage> {
       return LearningContent(
         title: draft['title'] as String,
         actions: [
-          TextButton.icon(
-            icon: const Icon(Icons.arrow_back),
-            label: const Text('Tạo đề nháp'),
-            onPressed: busy ? null : back,
-          ),
+          if (showDetailBackAction(context))
+            TextButton.icon(
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('Tạo đề nháp'),
+              onPressed: busy ? null : back,
+            ),
           OutlinedButton.icon(
             icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_add_outlined),
             onPressed: isSaved || busy ? null : save,

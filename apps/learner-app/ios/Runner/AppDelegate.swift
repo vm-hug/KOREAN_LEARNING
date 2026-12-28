@@ -1,4 +1,5 @@
 import Flutter
+import GoogleSignIn
 import UIKit
 import Vision
 import firebase_messaging
@@ -15,7 +16,37 @@ import firebase_messaging
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let ocr = FlutterMethodChannel(name: "hoc_han/ocr", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    let googleSignIn = FlutterMethodChannel(name: "hoc_han/google_sign_in", binaryMessenger: messenger)
+    googleSignIn.setMethodCallHandler { call, result in
+      guard call.method == "signIn" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let windowScene = UIApplication.shared.connectedScenes
+        .compactMap { $0 as? UIWindowScene }
+        .first { $0.activationState == .foregroundActive }
+      guard let presenter = windowScene?.keyWindow?.rootViewController else {
+        result(FlutterError(code: "GOOGLE_SIGN_IN_UNAVAILABLE", message: "Chưa mở được cửa sổ đăng nhập Google.", details: nil))
+        return
+      }
+
+      let google = GIDSignIn.sharedInstance
+      google.signOut()
+      google.signIn(withPresenting: presenter) { signIn, error in
+        if let error = error as NSError?, error.domain == kGIDSignInErrorDomain,
+          error.code == GIDSignInError.canceled.rawValue {
+          result(nil)
+          return
+        }
+        guard let token = signIn?.user.idToken?.tokenString, !token.isEmpty else {
+          result(FlutterError(code: "GOOGLE_SIGN_IN_FAILED", message: "Chưa đăng nhập được bằng Google. Hãy thử lại.", details: nil))
+          return
+        }
+        result(token)
+      }
+    }
+    let ocr = FlutterMethodChannel(name: "hoc_han/ocr", binaryMessenger: messenger)
     ocr.setMethodCallHandler { call, result in
       guard call.method == "recognize" else {
         result(FlutterMethodNotImplemented)

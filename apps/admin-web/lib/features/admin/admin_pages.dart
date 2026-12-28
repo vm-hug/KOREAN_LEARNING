@@ -291,26 +291,48 @@ class _AuditDirectoryState extends State<AuditDirectory> {
           final timeLabel = MaterialLocalizations.of(
             context,
           ).formatTimeOfDay(TimeOfDay.fromDateTime(date));
+          final status = event.status;
+          final previousStatus = event.previousStatus;
+          final role = event.role;
+          final publicationStatus = status == null
+              ? null
+              : publicationLabels[status] ?? status;
+          final entity = switch (event.entityType) {
+            'USER' => 'Tài khoản',
+            'WORD' => 'Từ vựng',
+            'DECK' => 'Bộ thẻ',
+            'GRAMMAR' => 'Ngữ pháp',
+            'EXERCISE' => 'Bài tập',
+            'STORY' => 'Truyện',
+            'TOPIK' => 'Đề TOPIK',
+            'PRODUCT' => 'Sản phẩm',
+            'ORDER' => 'Đơn hàng',
+            _ => event.entityType,
+          };
           return ListTile(
             leading: const Icon(Icons.history),
             title: Text(switch (event.action) {
               'BOOTSTRAP_ADMIN' => 'Cấp quản trị đầu tiên',
+              'PROVISION_TEST_ADMIN' => 'Cấp quyền quản trị thử',
+              'CHANGE_USER_ACCESS' => 'Thay đổi quyền tài khoản',
               'CHANGE_PUBLICATION' => 'Đổi trạng thái xuất bản',
-              _ => 'Thay đổi quyền tài khoản',
+              'CREATE_PRODUCT' => 'Tạo sản phẩm',
+              'UPDATE_PRODUCT' => 'Cập nhật sản phẩm',
+              'REFUND_MOCK_ORDER' => 'Hoàn tiền mô phỏng',
+              _ => event.action,
             }),
             subtitle: Text(
               [
                 '$dateLabel · $timeLabel',
                 'Người thực hiện ${event.actorId}',
-                switch (event.entityType) {
-                  'WORD' => 'Từ vựng ${event.entityId}',
-                  'DECK' => 'Bộ thẻ ${event.entityId}',
-                  _ => 'Tài khoản ${event.entityId}',
-                },
-                if (event.entityType == 'USER')
-                  '${_roles[event.role] ?? event.role} · ${_statuses[event.status] ?? event.status}'
-                else
-                  '${publicationLabels[event.previousStatus] ?? event.previousStatus} → ${publicationLabels[event.status] ?? event.status}',
+                '$entity ${event.entityId}',
+                if (event.entityType == 'USER') ...[
+                  if (role != null) _roles[role] ?? role,
+                  if (status != null) _statuses[status] ?? status,
+                ] else if (publicationStatus != null)
+                  previousStatus == null
+                      ? publicationStatus
+                      : '${publicationLabels[previousStatus] ?? previousStatus} → $publicationStatus',
               ].join('\n'),
             ),
             isThreeLine: true,
@@ -329,7 +351,7 @@ class AuditEvent {
       entityId = json['entityId'] as String,
       role = json['role'] as String?,
       previousStatus = json['previousStatus'] as String?,
-      status = json['status'] as String,
+      status = json['status'] as String?,
       occurredAt = DateTime.parse(json['occurredAt'] as String);
 
   final String action;
@@ -338,7 +360,7 @@ class AuditEvent {
   final String entityId;
   final String? role;
   final String? previousStatus;
-  final String status;
+  final String? status;
   final DateTime occurredAt;
 }
 

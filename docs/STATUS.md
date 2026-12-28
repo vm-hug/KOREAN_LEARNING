@@ -1,5 +1,91 @@
 # Phạm vi nghiệm thu
 
+## Khoảng cách form Truyện, TOPIK, Sản phẩm và Nhật ký quản trị
+
+Ba form có khoảng cách dọc giữa các trường. Phần soạn truyện và TOPIK dùng đường phân cách giữa đoạn đọc và câu hỏi, và các nút thêm hoặc bỏ tự xuống dòng khi thiếu chiều ngang. Mục Nhật ký quản trị được ghim ở cuối thanh bên. Màn hình hẹp mở cùng menu từ nút trên thanh đầu trang. Các sự kiện thương mại thiếu trạng thái đã đọc được, có nhãn hành động và loại đối tượng tương ứng.
+
+`flutter analyze --no-pub` và `flutter test --no-pub --reporter expanded` đạt ở Admin (12 bài). Kiểm thử xác nhận lối vào Nhật ký khi thanh bên thấp và khi mở menu màn hình hẹp, hiển thị được bản ghi thiếu trạng thái và có khoảng cách giữa các trường của ba form. API local trả bản ghi tạo sản phẩm và từ chối truy cập từ tài khoản học viên. Web Admin tại cổng 5174 đã phục vụ giao diện mới.
+
+## Giao diện Trang học
+
+Trang học đưa phiên ôn lên đầu, tách số thẻ đến hạn và thẻ mới, đặt mục tiêu hôm nay cạnh chuỗi ngày học trên màn hình phù hợp. Thẻ mục tiêu mở Tiến độ. Quét và dịch chữ Hàn cùng Gia sư AI được đặt ở hàng đầu của Công cụ học tập. Các lối mở tiếp tục dùng nguồn điều hướng để quay về Trang học. Dữ liệu vẫn lấy từ `GET /me/stats` và `GET /review/queue`.
+
+`flutter analyze --no-pub` và `flutter test --no-pub --reporter expanded` đạt ở Learner (16 bài). Đã nạp lại web học viên local và iPhone 17 Pro Simulator. Trên Simulator đã kiểm tra chế độ sáng/tối, mở Tiến độ từ mục tiêu, mở Quét ảnh và dùng mũi tên quay về Trang học. Đã trả lại chế độ sáng sau kiểm tra.
+
+## Điều hướng Công cụ học tập và màn Tiến độ
+
+Các lối mở trong Công cụ học tập ghi nguồn mở trong URL để mũi tên quay lại trả đúng về Trang học trên iPhone và sau khi tải lại trên web. Màn Tiến độ thêm mục tiêu ôn theo vòng tròn, bốn chỉ số và biểu đồ lượt ôn theo ngày có thể chọn từng cột. Bộ lọc Ngày, Tuần và Tháng tiếp tục dùng `GET /me/stats` theo múi giờ hồ sơ.
+
+`flutter analyze --no-pub` và `flutter test --no-pub --reporter expanded` đạt ở Learner (14 bài). Đã nạp lại web học viên local tại cổng 5173. `./scripts/run-flutter.sh learner 15CF3077-52CF-4748-A149-FED57CF0986C --no-pub` build và mở trên iPhone 17 Pro Simulator. Đã thử quay lại từ Thư viện bộ thẻ và Nhập từ CSV hoặc Excel, xem Tiến độ sáng/tối, đổi kỳ Tháng và chọn một ngày trên biểu đồ. Đã trả lại chế độ sáng và kỳ Tuần sau kiểm tra.
+
+## Sửa lỗi lưu bộ thẻ và thêm thẻ
+
+Form tạo, sửa bộ thẻ và form thêm thẻ đợi hộp thoại đóng hẳn trước khi giải phóng bộ điều khiển nhập liệu. Chi tiết bộ thẻ cập nhật trạng thái đồng bộ khi tải lại danh sách sau khi lưu thẻ hoặc đổi trạng thái bộ. Chrome đã tái hiện màn hình đỏ khi tạo bộ trả phí, rồi xác nhận bản sửa mở đúng chi tiết và hiện thẻ tự nhập ngay sau khi lưu. Qua API local đã xác nhận một bộ kiểm thử xuất bản thành công, học viên thấy 1/3 thẻ xem thử và ưu đãi 39.000 đồng. Đã dọn các bộ kiểm thử tạm.
+
+`flutter analyze --no-pub` và `flutter test --no-pub --reporter expanded` đạt ở Admin (9 bài) và Learner (13 bài). Bản Admin local đã được nạp lại và mở bộ nháp Hanyu Sơ cấp 1 của chủ dự án để tiếp tục nhập thẻ.
+
+## Mục soạn bài Nghe và chép chính tả, Sắp xếp câu
+
+Menu Kỹ năng trên Admin có hai mục riêng `/skills/listening` và `/skills/sentence`. Mỗi mục lọc danh sách và mở form theo đúng loại bài. Bài nghe lưu nháp rồi thêm WAV trước khi xuất bản. Bài xếp câu có ô nhập thẻ và thứ tự chấp nhận. Danh sách áp dụng ngay phản hồi sau khi lưu, tải audio hoặc xuất bản qua API sẵn có.
+
+Đã chạy `flutter analyze --no-pub` và `flutter test --no-pub` trong Admin, đạt 8 bài. Đã mở hai mục từ thanh bên và kiểm tra form tạo trên Chrome tại cổng 5174. Kiểm tra qua API local bằng tài khoản Admin và học viên xác nhận bài nháp chưa hiện, bài nghe thiếu WAV bị từ chối xuất bản, sau khi xuất bản cả hai bài xuất hiện trong đúng danh sách học viên và tải được WAV. Hai bài kiểm thử tạm đã được dọn theo ID.
+
+## Cập nhật ngay danh sách Ngữ pháp và Bài tập
+
+Admin dùng bản ghi backend trả về sau khi tạo, sửa, đổi trạng thái hoặc cập nhật audio để cập nhật ngay mục tương ứng. Danh sách đã tải vẫn hiện khi đồng bộ, và Admin tự lấy bản mới khi API trả lỗi phiên bản `SKILL_CHANGED`. Trang ngữ pháp học viên áp dụng phản hồi hoàn thành trực tiếp và tải lại danh sách an toàn khi quay về.
+
+Đã xác nhận qua API local rằng hai bài Hanyu do chủ dự án nhập đều đã xuất bản và học viên đọc được bài tập liên kết. Đã kiểm thử riêng luồng tạo nháp, yêu cầu có bài tập đã xuất bản, đổi phiên bản sau khi xuất bản bài tập, xuất bản bài mẹ và đọc bên học viên. Dữ liệu kiểm thử tạm đã được dọn theo ID. `flutter analyze --no-pub` và `flutter test --no-pub` đạt ở Admin (6 bài) và Learner (13 bài). Đã nạp bản mới vào hai web local và iPhone Simulator.
+
+## Menu Kỹ năng trên Admin
+
+Menu Kỹ năng có hai mục con Ngữ pháp và Bài tập với đường dẫn riêng. Đường dẫn `/skills` mở Ngữ pháp. Các form tạo và sửa ở hai mục dùng khoảng cách 18 px giữa các trường. Hai trường thiết lập nằm cạnh nhau trên màn hình rộng và xếp dọc trên màn hình hẹp. Chú thích định dạng nằm dưới các trường ví dụ và đáp án. Danh sách làm mới sau khi lưu qua API sẵn có.
+
+Đã chạy `flutter analyze --no-pub` và `flutter test --no-pub` cho Admin, đạt 5 bài. Kiểm thử bao gồm tạo, sửa có phiên bản và chuyển loại sang bài tập ngữ pháp ở kích thước hẹp. Đã mở cả hai mục và hai form tạo trên Chrome tại cổng 5174 bằng dữ liệu local.
+
+## Quay lại từ các công cụ học tập
+
+Các màn hình công cụ có mũi tên quay lại trên thanh đầu trang. Mục Kho từ và Bộ thẻ hiển thị mũi tên khi mở từ Công cụ học tập. Mũi tên trong danh sách kỹ năng trả về menu Luyện kỹ năng, còn mục mở trực tiếp từ Trang học trả về Trang học. Trang chi tiết trên iPhone giữ thao tác vuốt mép trái khi có màn trước trong bộ điều hướng. Web, Android và các link chi tiết không có lịch sử giữ lối quay lại sẵn có.
+
+Đã chạy `flutter analyze --no-pub` và `flutter test --no-pub` cho Learner và Admin. Learner đạt 12 bài, gồm quay về đúng menu theo đường mở và vuốt từ mép trái trong bộ điều hướng lồng nhau. Admin đạt 3 bài. Trên iPhone Simulator đã mở Luyện viết, bấm mũi tên để về Luyện kỹ năng và xác nhận bài Sắp xếp câu chi tiết không có mũi tên ở thanh đầu trang. Web local đã phục vụ mã điều hướng mới.
+
+## Khung luyện viết Hangul
+
+Học viên chạm chữ mẫu để mở bảng viết nổi. Bảng có bốn màu mực, hai cỡ nét, hoàn tác và xóa nét. Chạm vùng mờ hoặc chọn Xong sẽ đóng bảng và giữ nét đã viết ở mục Bài viết của bạn. Có thể mở lại từng chữ để viết tiếp. Hợp đồng lưu tiến độ và xuất phiếu PDF tiếp tục dùng API luyện viết hiện có.
+
+Đã chạy `flutter analyze --no-pub` và `flutter test --no-pub` trong app học viên. Phân tích qua và 10 bài kiểm thử đạt, gồm kéo nét dọc trên màn hình thấp, chọn màu và cỡ nét, đóng bằng vùng mờ, xem nét đã viết, hoàn tác, xóa và lưu khi viết đủ chữ. Đã mở bản mới tại web local cổng 5173. Trên iPhone 17 Pro Simulator đã kéo nét dọc trên chữ `학`, chạm vùng mờ và thấy chữ ở mục Bài viết của bạn.
+
+## Chạy lại các giao diện với backend local
+
+Đã đặt `API_BASE_URL=http://localhost:8080` trong `.env` cục bộ và mở lại Spring Boot bằng `./scripts/run-backend.sh`. PostgreSQL local dùng schema `firebase_dev`, Flyway đã lên V21 và `/actuator/health` trả `UP`. Đã xác minh 30 chủ đề, 750 từ đã xuất bản và 30 bộ Hanyu. Tài khoản quản trị thử đọc được Kho từ qua API local, tài khoản học viên thử đọc được đủ 30 bộ Hanyu.
+
+Đã chạy Admin web ở cổng 5174, web học viên ở cổng 5173, iPhone 17 Pro Simulator và Android Emulator Pixel 9a. Cả hai web đã được xác nhận dùng API local và qua kiểm tra CORS. Đã kiểm tra URL local trong hai bản mobile được build và mở lại. Android chuyển `localhost` thành `10.0.2.2` và gọi health trả `UP` ngay từ emulator. Kho từ trên iPhone đã tải dữ liệu. Môi trường local dùng thanh toán `FAKE_DEMO`. Service Render và PostgreSQL Render tiếp tục là môi trường riêng.
+
+## Đồng bộ frontend với Render, flashcard và mục Đã lưu
+
+Đã đặt `API_BASE_URL` trong `.env` cục bộ thành `https://hoc-han-api.onrender.com`. Hai lệnh `./scripts/run-flutter.sh admin web-server --no-pub` và `./scripts/run-flutter.sh learner web-server --no-pub` phục vụ web ở cổng 5174 và 5173. Đã xác nhận mô-đun cấu hình đã biên dịch của cả hai web chứa URL Render. App học viên đã build và cài trên iPhone 17 Pro Simulator với cùng URL. Tài khoản quản trị thử Giai đoạn 4 đã được cấp vai trò ADMIN trên Render bằng bootstrap một lần. `GET /api/v1/admin/session` thành công và đã gỡ biến bootstrap khỏi Environment. Ảnh minh họa `가족` đã được gắn vào từ trên Render qua API quản trị. API học viên trả được ảnh.
+
+Commit backend `49c1d70` đang Live trên Render, Flyway đã áp dụng V21 và health trả `UP`. `GET /words?saved=true` lọc từ đã lưu theo học viên. API kiểm thử trên Render đã dịch văn bản mẫu qua Gemini, sửa gợi ý, lưu lặp cùng mã yêu cầu và tìm được đúng một mục trong cả Đã lưu lẫn Tất cả sau khi xóa bản quét. Đã lưu giữ được các mục có biên nhận nhập tại thời điểm migration chạy. Các từ cá nhân từ bản quét đã bị xóa trước migration vẫn tìm được trong Kho từ chung khi còn xuất bản.
+
+Đã kiểm tra flashcard Hanyu Sơ cấp 2 · Du lịch trên iPhone. Mặt trước hiển thị `여행객` và `yeo-haeng-gaek`. Sau khi lật, mặt sau hiện nghĩa, ví dụ với `여행객` được tô màu và các nút đánh giá. Đã chạy `./mvnw -B -ntp clean verify` đạt 38 bài, `flutter analyze --no-pub` qua cho cả hai app, và `flutter test --no-pub` đạt 8 bài cho Learner, 3 bài cho Admin. Các thay đổi giao diện đã chạy trên máy. Commit đã push gồm backend và hợp đồng API.
+
+## Khôi phục Hanyu và Gemini trên Render
+
+PostgreSQL `hoc-han-db` dùng Flyway V20. Trước khi đồng bộ, schema `public` trên Render có dữ liệu mẫu từ migration. Bộ Hanyu được biên soạn và xuất bản trong schema `firebase_dev` cục bộ sau khi chạy migration. Đã xuất riêng catalog Hanyu bằng `docker compose exec -T postgres psql` và nhập bằng `psql` qua TLS. Đã chạy thử với `ROLLBACK` trước khi `COMMIT`. Bản nhập dùng lại ID từ, nghĩa và thẻ đã có trên Render để giữ các tham chiếu từ dữ liệu mẫu. Lần chạy thử sau khi ghi nhận không thêm hoặc cập nhật dòng nào trong catalog đích.
+
+Sau khi nhập, mỗi cấp có 15 chủ đề, 375 từ có từ loại và phiên âm, 15 bộ miễn phí, mỗi bộ 25 thẻ. Tổng cộng có 760 câu ví dụ, trong đó 750 câu có dữ liệu tô màu UTF-16. API học viên trả đủ 30 bộ khi tìm `Hanyu` và 25 từ trong chủ đề Sở thích. Trên iPhone 17 Pro Simulator đã mở bộ **Hanyu Sơ cấp 2 · Du lịch** và kiểm tra chủ đề **Sơ cấp 1 · Gia đình**, gồm từ `가족`, phiên âm `ga-jok` và ví dụ tiếng Hàn.
+
+Đã lưu `AI_PROVIDER=gemini`, khóa Gemini trong Environment, `GEMINI_MODEL=gemini-3.5-flash-lite` và `AI_TIMEOUT_SECONDS=45` cho `hoc-han-api`, rồi triển khai lại cấu hình trên Render. `curl -fsS https://hoc-han-api.onrender.com/actuator/health` trả `UP`. Với tài khoản học viên thử, API nhận diện và dịch ảnh mẫu trả bản dịch và hai gợi ý từ, Gia sư trả một câu trả lời và bốn gợi ý, còn bộ **Hanyu Sơ cấp 1 · Sở thích** sinh đủ hai câu trắc nghiệm làm thử. Màn hình Quét và dịch trên iPhone hiển thị Gemini và hạn mức. Các lần deploy lại backend dùng cùng PostgreSQL sẽ tiếp tục đọc catalog đã đồng bộ. Nếu thay database, cần sao lưu hoặc chuyển catalog sang database mới.
+
+App học viên iOS đăng nhập Google qua GoogleSignIn-iOS 10.1.0 và Firebase Auth của dự án `learn-korea-2e608`. SDK native sử dụng OAuth client và URL scheme của bundle `com.koreanlearning.learner`. Sau khi Firebase xác thực, app dùng luồng đồng bộ hồ sơ hiện có trên Render. GoogleSignIn-iOS 10.1.0 hỗ trợ AppCheckCore 12 của Firebase iOS 13 với Swift Package Manager. `flutter analyze --no-pub` qua ở cả hai app và package dùng chung, `flutter test --no-pub` đạt Learner 7/7 và Admin 3/3. Bản Flutter Web học viên build thành công. Đã chạy app trên iPhone 17 Pro Simulator với `API_BASE_URL=https://hoc-han-api.onrender.com`, xác nhận kết nối, mở màn hình Google và thử hủy để kiểm tra nút hoạt động lại. Sau khi chủ dự án xác thực Google trực tiếp trên Simulator, app nhận phiên Firebase, đồng bộ hồ sơ qua Render và vào màn hình học viên.
+
+Kiểm tra cảnh báo kết nối trên iPhone 17 Pro Simulator. Bản debug đã cài chứa URL API Render. `curl -fsS https://hoc-han-api.onrender.com/actuator/health` và phép thử Dio độc lập đều trả HTTP 200 với `UP`. Sau khi mở lại app bằng `xcrun simctl terminate` và `xcrun simctl launch` cho `com.koreanlearning.learner`, màn hình đăng nhập hiển thị “Backend và cơ sở dữ liệu đã kết nối” và vẫn báo kết nối khi bấm kiểm tra lại. Chưa xác định được nguyên nhân chính xác của lần báo lỗi ban đầu. Render Free có thể mất khoảng một phút để khởi động sau khi ngủ, còn thời gian chờ phản hồi của Dio hiện là 25 giây.
+
+Trang giới thiệu Học Hàn trong `landing/` đã push lên `main` ở commit `2ca059b` và chạy trên Render Static Site `https://hoc-han-gioi-thieu.onrender.com`. Render dùng Root Directory `landing`, Build Command `test -f index.html` và Publish Directory `.`. Đã xác nhận deploy Live, mở giao diện Chrome, và kiểm tra HTTP 200 cho trang HTML cùng ảnh thương hiệu. URL này dùng cho ô Địa chỉ Website của VNPay Sandbox. IPN dùng endpoint của backend `https://hoc-han-api.onrender.com/api/v1/webhooks/payments/vnpay`.
+
+Đã chạy `API_BASE_URL=https://hoc-han-api.onrender.com ./scripts/run-flutter.sh learner 15CF3077-52CF-4748-A149-FED57CF0986C --no-pub` và xác nhận iPhone 17 Pro Simulator vào màn hình Thiết lập hồ sơ trên staging. Render health trả `UP`. Phần đăng ký merchant, nhập cấu hình VNPay Sandbox và mua thử TOPIK I Cốt lõi sẽ được chủ dự án thực hiện trên bản app đang mở.
+
+Staging Render đang Live ở `https://hoc-han-api.onrender.com` với commit `6e8598c` trên nhánh `main`. Backend dùng Web Service Free tại Singapore và kết nối PostgreSQL `hoc-han-db` qua mạng nội bộ. Firebase Admin JSON được lưu trong Secret Files và Cloudinary dùng Environment Variables. Build Docker cục bộ qua với `docker build --progress plain -t hoc-han-render-backend:local backend`. Bản build Render dùng image Maven 3.9.13 với Google Maven Central mirror sau lỗi HTTP 429. Backend CI và Flutter CI trên GitHub đều qua. Log Render xác nhận Flyway áp dụng đủ V1–V20 trên schema `public`, gồm ba bộ Premium mẫu của V14. `curl -fsS https://hoc-han-api.onrender.com/actuator/health` trả `UP`. Giữ `.env` local, chưa chuyển dữ liệu local lên Render. `PAYMENT_PROVIDER=OFF` để chủ dự án tự cấu hình VNPay Sandbox. Gemini trên staging chưa được cấu hình.
+
 Sửa Backend CI trên Ubuntu bằng cách dùng Clock UTC chính xác đến micro giây như PostgreSQL, để thời hạn gói ôn và lượt đồng bộ trả cùng giá trị sau khi đọc lại. `./mvnw -B -ntp clean verify` qua 38/38. Đã sửa 20 lint dấu ngoặc của `platform_client`. Phân tích package dùng chung, kiểm tra định dạng, `flutter pub get --enforce-lockfile --offline`, phân tích hai app, các test 7/7 và 3/3, và build Web cho cả hai đều qua cục bộ. Dockerfile đặt GID 1000 để Spring Boot đọc Secret Files lúc chạy trên Render.
 
 Trang học dùng lời chào “Hôm nay học tiếng Hàn nhé!”. Header Admin hiển thị nút sáng/tối, email, vai trò và ảnh đại diện hoặc biểu tượng tài khoản. Menu tài khoản chứa mục Đăng xuất. Cả hai app dùng bộ màu sáng/tối và lưu lựa chọn cục bộ. Trên iPhone 17 Pro Simulator và Chrome đã đổi qua lại hai chế độ và xác nhận chế độ tối được giữ khi mở app hoặc tải lại web. Đã mở menu tài khoản Admin để xác nhận mục Đăng xuất. `flutter analyze --no-pub` qua ở cả hai app, `flutter test --no-pub` đạt Learner 7/7 và Admin 3/3. Chạy bằng `./scripts/run-flutter.sh learner <simulator-id> --no-pub` và `./scripts/run-flutter.sh admin web-server --no-pub`.

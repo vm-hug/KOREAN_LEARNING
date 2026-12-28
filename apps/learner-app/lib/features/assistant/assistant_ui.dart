@@ -153,7 +153,7 @@ Future<Json?> chooseImportTarget(
 class _ImportDestination {
   _ImportDestination(Json decks, {bool allowNew = true})
     : choices = {
-        'words': 'Chỉ lưu vào Kho từ',
+        'words': 'Kho từ · Đã lưu',
         if (allowNew) 'new': 'Tạo bộ thẻ mới',
         for (final deck in jsonItems(decks['items']))
           if (deck['editable'] == true)
@@ -213,13 +213,13 @@ void showImported(BuildContext context, Json result) {
   final words = jsonItems(result['words']).length;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text('Đã lưu $words từ.'),
-      action: deck == null
-          ? null
-          : SnackBarAction(
-              label: 'Mở bộ thẻ',
-              onPressed: () => context.push('/decks/$deck'),
-            ),
+      content: Text('Đã lưu $words từ vào Kho từ › Đã lưu.'),
+      action: SnackBarAction(
+        label: deck == null ? 'Xem từ đã lưu' : 'Mở bộ thẻ',
+        onPressed: () => context.push(
+          deck == null ? '/dictionary?saved=true' : '/decks/$deck',
+        ),
+      ),
     ),
   );
 }

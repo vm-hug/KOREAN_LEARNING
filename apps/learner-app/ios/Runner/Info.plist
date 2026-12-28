@@ -35,6 +35,19 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.952755597864-q31l0r3lo8rd27f8absmhh6323qq0025</string>
+			</array>
+		</dict>
+	</array>
+	<key>GIDClientID</key>
+	<string>952755597864-q31l0r3lo8rd27f8absmhh6323qq0025.apps.googleusercontent.com</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>

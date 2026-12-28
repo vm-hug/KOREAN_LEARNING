@@ -19,8 +19,6 @@ class AppConfig {
 
   static bool get usesEmulator => _emulator.isNotEmpty;
 
-  static const supportsGoogleSignIn = kIsWeb;
-
   static String get apiUrl {
     if (_isAndroid && _androidApi.isNotEmpty) {
       return _androidApi;

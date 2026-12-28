@@ -1,10 +1,15 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:platform_client/platform_client.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../assistant/assistant_ui.dart' show assistantRequestId;
+
+part 'writing_pad.dart';
 
 const _writing = '$learningApi/writing';
 
@@ -17,7 +22,9 @@ class WritingPage extends StatefulWidget {
 
 class _WritingPageState extends State<WritingPage> {
   final text = TextEditingController();
-  final strokes = <int, List<List<Offset>>>{};
+  final strokes = <int, List<_InkStroke>>{};
+  _InkColor ink = _InkColor.blue;
+  _PenWidth pen = _PenWidth.fine;
   late final Future<Map<String, String>> decks = loadDecks();
   String? deck;
   String? current;
@@ -33,7 +40,6 @@ class _WritingPageState extends State<WritingPage> {
 
   List<String> get glyphs =>
       (current ?? '').runes.where(_isHangul).map(String.fromCharCode).toList();
-  List<List<Offset>> get currentStrokes => strokes[index] ?? const [];
   bool get traced =>
       glyphs.isNotEmpty &&
       List<int>.generate(
@@ -99,26 +105,29 @@ class _WritingPageState extends State<WritingPage> {
     eventId = assistantRequestId();
   }
 
-  void changeStroke(VoidCallback mutate) {
-    setState(() {
-      mutate();
-      if (saved) eventId = assistantRequestId();
-      saved = false;
-    });
-  }
-
-  void draw(Offset absolute, Size size, {required bool start}) {
-    if (busy || size.isEmpty) return;
-    final point = Offset(
-      (absolute.dx / size.width).clamp(0.0, 1.0),
-      (absolute.dy / size.height).clamp(0.0, 1.0),
+  Future<void> openPad(int position, String letter) async {
+    final original = strokes[position] ?? const <_InkStroke>[];
+    final draft = _WritingDraft(List.of(original), ink, pen);
+    FocusScope.of(context).unfocus();
+    await showDialog<void>(
+      context: context,
+      barrierLabel: 'Đóng khung viết',
+      barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .58),
+      builder: (_) => _WritingPad(letter: letter, draft: draft),
     );
-    changeStroke(() {
-      final lines = strokes.putIfAbsent(index, () => []);
-      if (start || lines.isEmpty) {
-        lines.add([point]);
-      } else if (lines.last.length < 1500) {
-        lines.last.add(point);
+    if (!mounted) return;
+    setState(() {
+      index = position;
+      ink = draft.ink;
+      pen = draft.pen;
+      if (!listEquals(original, draft.strokes)) {
+        if (draft.strokes.isEmpty) {
+          strokes.remove(position);
+        } else {
+          strokes[position] = List.unmodifiable(draft.strokes);
+        }
+        if (saved) eventId = assistantRequestId();
+        saved = false;
       }
     });
   }
@@ -255,77 +264,8 @@ class _WritingPageState extends State<WritingPage> {
           ),
         if (letters.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(
-            'Chữ ${index + 1}/${letters.length} · ${letters[index]}',
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Tô theo đường viền. Tiến độ được ghi khi bạn hoàn thành tất cả các chữ.',
-          ),
+          practice(letters),
           const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: 320,
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final size = Size(box.maxWidth, box.maxHeight);
-                    return Semantics(
-                      label: 'Ô viết chữ ${letters[index]}',
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanDown: (event) =>
-                            draw(event.localPosition, size, start: true),
-                        onPanUpdate: (event) =>
-                            draw(event.localPosition, size, start: false),
-                        child: CustomPaint(
-                          painter: _WritingPainter(
-                            letters[index],
-                            currentStrokes.map(List<Offset>.of).toList(),
-                            theme.colorScheme,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          Wrap(
-            spacing: 8,
-            children: [
-              IconButton(
-                tooltip: 'Chữ trước',
-                onPressed: working || index == 0
-                    ? null
-                    : () => setState(() => index--),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              IconButton(
-                tooltip: 'Chữ tiếp theo',
-                onPressed: working || index + 1 == letters.length
-                    ? null
-                    : () => setState(() => index++),
-                icon: const Icon(Icons.chevron_right),
-              ),
-              TextButton(
-                onPressed: working || currentStrokes.isEmpty
-                    ? null
-                    : () => changeStroke(() => strokes[index]!.removeLast()),
-                child: const Text('Hoàn tác nét'),
-              ),
-              TextButton(
-                onPressed: working || currentStrokes.isEmpty
-                    ? null
-                    : () => changeStroke(() => strokes.remove(index)),
-                child: const Text('Xóa nét'),
-              ),
-            ],
-          ),
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton(
@@ -377,6 +317,161 @@ class _WritingPageState extends State<WritingPage> {
       ],
     );
   }
+
+  Widget practice(List<String> letters) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final letter = letters[index];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Chữ ${index + 1}/${letters.length}',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    Text(
+                      '${strokes.length}/${letters.length} đã viết',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Material(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: working ? null : () => openPad(index, letter),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 60,
+                              minHeight: 60,
+                            ),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              letter,
+                              style: theme.textTheme.headlineMedium,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              'Mở khung viết',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colors.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.edit_outlined,
+                            color: colors.onPrimaryContainer,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (letters.length > 1)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        tooltip: 'Chữ trước',
+                        onPressed: working || index == 0
+                            ? null
+                            : () => setState(() => index--),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      IconButton(
+                        tooltip: 'Chữ tiếp theo',
+                        onPressed: working || index + 1 == letters.length
+                            ? null
+                            : () => setState(() => index++),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text('Bài viết của bạn', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (strokes.isEmpty)
+          Text(
+            'Nét viết sẽ hiện ở đây.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var position = 0; position < letters.length; position++)
+                if (strokes[position] case final drawing?)
+                  Tooltip(
+                    message: 'Viết lại chữ ${letters[position]}',
+                    child: Material(
+                      color: colors.surfaceContainerLow,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: colors.outlineVariant),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: working
+                            ? null
+                            : () => openPad(position, letters[position]),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox.square(
+                                key: ValueKey('writing-preview-$position'),
+                                dimension: 64,
+                                child: CustomPaint(
+                                  painter: _InkPainter(drawing, colors),
+                                ),
+                              ),
+                              Text(
+                                letters[position],
+                                style: theme.textTheme.labelMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+      ],
+    );
+  }
 }
 
 bool _isHangul(int code) =>
@@ -385,91 +480,3 @@ bool _isHangul(int code) =>
     (code >= 0xa960 && code <= 0xa97f) ||
     (code >= 0xac00 && code <= 0xd7ff) ||
     (code >= 0xffa0 && code <= 0xffdc);
-
-class _WritingPainter extends CustomPainter {
-  const _WritingPainter(this.letter, this.strokes, this.colors);
-  final String letter;
-  final List<List<Offset>> strokes;
-  final ColorScheme colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
-    canvas.drawRect(bounds, Paint()..color = colors.surfaceContainerLow);
-    final grid = Paint()
-      ..color = colors.outlineVariant
-      ..style = PaintingStyle.stroke;
-    canvas.drawRect(bounds.deflate(0.5), grid);
-    canvas.drawLine(
-      Offset(size.width / 2, 0),
-      Offset(size.width / 2, size.height),
-      grid,
-    );
-    canvas.drawLine(
-      Offset(0, size.height / 2),
-      Offset(size.width, size.height / 2),
-      grid,
-    );
-
-    final outline = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..color = colors.onSurfaceVariant;
-    final painter = TextPainter(
-      text: TextSpan(
-        text: letter,
-        style: TextStyle(
-          fontSize: size.shortestSide * .66,
-          foreground: outline,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    canvas.saveLayer(bounds, Paint());
-    painter.paint(
-      canvas,
-      Offset(
-        (size.width - painter.width) / 2,
-        (size.height - painter.height) / 2,
-      ),
-    );
-    final dots = <Offset>[
-      for (double y = 1; y < size.height; y += 4)
-        for (double x = 1; x < size.width; x += 4) Offset(x, y),
-    ];
-    canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.dstIn);
-    canvas.drawPoints(
-      ui.PointMode.points,
-      dots,
-      Paint()
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.restore();
-    canvas.restore();
-    painter.dispose();
-
-    final ink = Paint()
-      ..color = colors.primary
-      ..strokeWidth = 4.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    for (final line in strokes) {
-      canvas.drawPoints(ui.PointMode.polygon, [
-        for (final point in line)
-          Offset(point.dx * size.width, point.dy * size.height),
-      ], ink);
-      if (line.length == 1) {
-        canvas.drawCircle(
-          Offset(line.first.dx * size.width, line.first.dy * size.height),
-          2.25,
-          ink,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WritingPainter oldDelegate) =>
-      oldDelegate.letter != letter || oldDelegate.strokes != strokes;
-}

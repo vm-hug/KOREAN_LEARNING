@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:platform_client/platform_client.dart';
 
+import '../../app/learning_navigation.dart';
 import '../assistant/assistant_ui.dart' show chooseImportTarget;
 
 const _skillNames = {
@@ -278,12 +279,13 @@ class _StoryPageState extends State<StoryPage> {
       return LearningContent(
         title: summary['title'] as String,
         actions: [
-          OutlinedButton(
-            onPressed: () => context.canPop()
-                ? context.pop()
-                : context.go('/skills/stories'),
-            child: const Text('Danh sách truyện'),
-          ),
+          if (showDetailBackAction(context))
+            OutlinedButton(
+              onPressed: () => context.canPop()
+                  ? context.pop()
+                  : context.go('/skills/stories'),
+              child: const Text('Danh sách truyện'),
+            ),
           if (story['audioAvailable'] == true)
             OutlinedButton.icon(
               onPressed: loadingAudio ? null : () => play(story),
@@ -424,11 +426,13 @@ class _TopikExamPageState extends State<TopikExamPage> {
       return LearningContent(
         title: summary['title'] as String,
         actions: [
-          OutlinedButton(
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go('/skills/topik'),
-            child: const Text('Danh sách đề'),
-          ),
+          if (showDetailBackAction(context))
+            OutlinedButton(
+              onPressed: () => context.canPop()
+                  ? context.pop()
+                  : context.go('/skills/topik'),
+              child: const Text('Danh sách đề'),
+            ),
           FilledButton(
             onPressed: busy ? null : start,
             child: Text(active ? 'Tiếp tục làm bài' : 'Bắt đầu làm bài'),
@@ -567,7 +571,8 @@ class _PracticeAttemptPageState extends State<PracticeAttemptPage> {
       title: row['title'] as String,
       maxWidth: 680,
       actions: [
-        OutlinedButton(onPressed: goBack, child: const Text('Quay lại')),
+        if (showDetailBackAction(context))
+          OutlinedButton(onPressed: goBack, child: const Text('Quay lại')),
         if (remaining case final seconds? when report == null)
           Chip(
             avatar: const Icon(Icons.timer_outlined),

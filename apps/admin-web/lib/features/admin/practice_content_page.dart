@@ -357,6 +357,7 @@ class _MaterialEditorState extends State<_MaterialEditor> {
     save: save,
     fields: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
       children: [
         learningInput('Tiêu đề', title, required: true, maxLength: 120),
         learningInput('Chủ đề', topic, required: true, maxLength: 80),
@@ -392,8 +393,11 @@ class _MaterialEditorState extends State<_MaterialEditor> {
           ),
         ],
         for (final item in paragraphs.indexed) ...[
-          const Divider(),
-          Text('Đoạn ${item.$1 + 1}'),
+          const Divider(height: 1),
+          Text(
+            'Đoạn ${item.$1 + 1}',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           learningInput(
             'Câu tiếng Hàn, mỗi câu một dòng',
             item.$2.korean,
@@ -413,7 +417,9 @@ class _MaterialEditorState extends State<_MaterialEditor> {
           ),
         ],
         if (story)
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
             children: [
               TextButton(
                 onPressed: paragraphs.length >= 16
@@ -438,8 +444,11 @@ class _MaterialEditorState extends State<_MaterialEditor> {
             ],
           ),
         for (final item in questions.indexed) ...[
-          const Divider(),
-          Text('Câu hỏi ${item.$1 + 1}'),
+          const Divider(height: 1),
+          Text(
+            'Câu hỏi ${item.$1 + 1}',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           if (!story)
             LearningChoice(
               label: 'Kỹ năng',
@@ -492,7 +501,9 @@ class _MaterialEditorState extends State<_MaterialEditor> {
             maxLength: 800,
           ),
         ],
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
           children: [
             TextButton(
               onPressed: questions.length >= 40

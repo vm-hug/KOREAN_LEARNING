@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'api_client.dart';
 import 'learning_ui.dart';
+import 'shared/widgets/highlighted_korean_text.dart';
 import 'shared/widgets/korean_speech_button.dart';
 
 class VocabularyPage extends StatefulWidget {
@@ -12,11 +13,13 @@ class VocabularyPage extends StatefulWidget {
     this.staffRole,
     this.initialQuery = '',
     this.initialCategory,
+    this.initialSaved = false,
   });
   final PlatformClient api;
   final String? staffRole;
   final String initialQuery;
   final String? initialCategory;
+  final bool initialSaved;
 
   @override
   State<VocabularyPage> createState() => _VocabularyPageState();
@@ -30,12 +33,14 @@ class _VocabularyPageState extends State<VocabularyPage> {
   String search = '';
   String? level, pos, category;
   bool favorites = false;
+  late bool saved;
   bool get staff => widget.staffRole != null;
   String get path => '$learningApi/${staff ? 'admin/' : ''}words';
 
   @override
   void initState() {
     super.initState();
+    saved = !staff && widget.initialSaved;
     query.text = widget.initialQuery;
     search = widget.initialQuery.trim();
     categories = widget.api.getList('$learningApi/categories');
@@ -66,6 +71,7 @@ class _VocabularyPageState extends State<VocabularyPage> {
       if (pos != null) 'pos': pos,
       if (category != null) 'category': category,
       if (favorites) 'favorites': true,
+      if (saved) 'saved': true,
     },
   );
 
@@ -141,6 +147,28 @@ class _VocabularyPageState extends State<VocabularyPage> {
           ),
       ],
       children: [
+        if (!staff) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Tất cả')),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.bookmark_outline),
+                  label: Text('Đã lưu'),
+                ),
+              ],
+              selected: {saved},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) {
+                saved = selection.single;
+                refresh();
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         TextField(
           controller: query,
           textInputAction: TextInputAction.search,
@@ -235,9 +263,18 @@ class _VocabularyPageState extends State<VocabularyPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (words.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Không tìm thấy từ vựng.'),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      saved &&
+                              search.isEmpty &&
+                              level == null &&
+                              pos == null &&
+                              category == null &&
+                              !favorites
+                          ? 'Từ bạn lưu từ Trợ lý hoặc nhập từ tệp sẽ xuất hiện ở đây.'
+                          : 'Không tìm thấy từ vựng.',
+                    ),
                   ),
                 for (final item in words)
                   Card(
@@ -633,23 +670,10 @@ class _HighlightedWordExample extends StatelessWidget {
   Widget build(BuildContext context) {
     final sentence = example['sentenceKo'] as String;
     final range = _exampleRange(example);
-    if (range == null) return Text(sentence);
-    final (start, end) = range;
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: sentence.substring(0, start)),
-          TextSpan(
-            text: sentence.substring(start, end),
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.primary,
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-            ),
-          ),
-          TextSpan(text: sentence.substring(end)),
-        ],
-      ),
+    return HighlightedKoreanText(
+      sentence: sentence,
+      start: range?.$1,
+      end: range?.$2,
     );
   }
 }

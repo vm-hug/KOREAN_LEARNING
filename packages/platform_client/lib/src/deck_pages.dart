@@ -231,6 +231,7 @@ class DeckDetailPage extends StatefulWidget {
     required this.api,
     required this.id,
     required this.goBack,
+    this.showBackAction = true,
     this.staffRole,
     this.startStudy,
     this.openCopy,
@@ -241,6 +242,7 @@ class DeckDetailPage extends StatefulWidget {
   final PlatformClient api;
   final String id;
   final VoidCallback goBack;
+  final bool showBackAction;
   final String? staffRole;
   final void Function(String order, String? direction)? startStudy;
   final ValueChanged<String>? openCopy;
@@ -269,7 +271,12 @@ class _DeckDetailPageState extends State<DeckDetailPage> {
     widget.api.getList('$learningApi/categories'),
   ).wait;
 
-  void refresh() => setState(() => content = load());
+  void refresh() {
+    final next = load();
+    setState(() {
+      content = next;
+    });
+  }
 
   Future<void> mutate(Future<void> Function() action) async {
     setState(() => busy = true);
@@ -341,11 +348,12 @@ class _DeckDetailPageState extends State<DeckDetailPage> {
       return LearningContent(
         title: deck['title'] as String,
         actions: [
-          TextButton.icon(
-            onPressed: widget.goBack,
-            icon: const Icon(Icons.arrow_back),
-            label: const Text('Bộ thẻ'),
-          ),
+          if (widget.showBackAction)
+            TextButton.icon(
+              onPressed: widget.goBack,
+              icon: const Icon(Icons.arrow_back),
+              label: const Text('Bộ thẻ'),
+            ),
           if (widget.openCopy != null && deck['canCopy'] == true)
             OutlinedButton.icon(
               icon: const Icon(Icons.copy_outlined),
@@ -704,7 +712,7 @@ Future<Json?> addDeckCard(
   String? error;
   bool loading = false;
   try {
-    return await showDialog<Json>(
+    final route = DialogRoute<Json>(
       context: context,
       barrierDismissible: false,
       builder: (context) => LearningDialog(
@@ -871,6 +879,9 @@ Future<Json?> addDeckCard(
         },
       ),
     );
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
+    return result;
   } finally {
     for (final c in [search, front, back, exampleKo, exampleVi]) {
       c.dispose();

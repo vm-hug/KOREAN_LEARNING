@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:platform_client/platform_client.dart';
 
+import '../../app/learning_navigation.dart';
 import 'assistant_ui.dart';
 
 const _ai = '$learningApi/ai';
@@ -354,12 +355,14 @@ class _TutorChatPageState extends State<TutorChatPage> {
             children: [
               Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Hội thoại',
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () =>
-                        context.canPop() ? context.pop() : context.go('/tutor'),
-                  ),
+                  if (showDetailBackAction(context))
+                    IconButton(
+                      tooltip: 'Hội thoại',
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/tutor'),
+                    ),
                   Expanded(
                     child: Text(
                       conversation['title'] as String,

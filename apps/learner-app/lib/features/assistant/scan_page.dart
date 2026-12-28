@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:platform_client/platform_client.dart';
 
+import '../../app/learning_navigation.dart';
 import 'assistant_ui.dart';
 import 'scan_image.dart';
 
@@ -266,29 +267,58 @@ class _ScanPageState extends State<ScanPage> {
   }
 
   Future<void> saveSelection() async {
-    final target = await chooseImportTarget(
-      context,
-      widget.api,
-      selected.length,
-    );
-    if (target == null || !mounted) return;
     final ids = selected.toList()..sort();
+    final target = await chooseImportTarget(context, widget.api, ids.length);
+    if (target == null || !mounted) return;
+    final result = await importCandidates(ids, target);
+    onImported(ids, result);
+  }
+
+  Future<Json> importCandidates(List<String> ids, Json target, {Json? edited}) {
     final revision = current!['revision'];
-    final signature = '$revision/$ids/$target';
+    final signature = '$revision/$ids/$target/$edited';
     if (signature != importSignature) {
       importRequest = assistantRequestId();
       importSignature = signature;
     }
-    final result = await widget.api.post('$path/save', {
+    return widget.api.post('$path/save', {
       'revision': revision,
       'requestId': importRequest,
       'candidateIds': ids,
       'target': target,
     });
-    if (mounted) {
-      setState(() => selected.removeAll(ids));
-      showImported(context, result);
-    }
+  }
+
+  void onImported(List<String> ids, Json result) {
+    if (!mounted) return;
+    setState(() => selected.removeAll(ids));
+    showImported(context, result);
+  }
+
+  Future<void> editAndSave(Json candidate) async {
+    final decks = await widget.api.get(
+      '$learningApi/decks',
+      query: {'size': 100},
+    );
+    if (!mounted) return;
+    final id = candidate['id'] as String;
+    final revision = current!['revision'];
+    final result = await reviewSuggestion(
+      context,
+      candidate['word'] as Json,
+      reading: candidate,
+      decks: decks,
+      saveWord: (word, target) async {
+        await widget.api.patch('$path/candidates/$id', {
+          'revision': revision,
+          'word': word,
+        });
+        return importCandidates([id], target, edited: word);
+      },
+    );
+    if (result == null || !mounted) return;
+    onImported([id], result);
+    await refresh();
   }
 
   @override
@@ -305,12 +335,13 @@ class _ScanPageState extends State<ScanPage> {
     return LearningContent(
       title: 'Bản quét và bản dịch',
       actions: [
-        TextButton.icon(
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/scan'),
-          icon: const Icon(Icons.arrow_back),
-          label: const Text('Quét và dịch'),
-        ),
+        if (showDetailBackAction(context))
+          TextButton.icon(
+            onPressed: () =>
+                context.canPop() ? context.pop() : context.go('/scan'),
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('Quét và dịch'),
+          ),
         FilledButton.icon(
           onPressed: buttonsEnabled && !processing ? () => run(analyze) : null,
           icon: const Icon(Icons.translate),
@@ -490,24 +521,9 @@ class _ScanPageState extends State<ScanPage> {
                   ),
                   subtitle: _SuggestionReading(candidate: item),
                   trailing: IconButton(
-                    tooltip: 'Sửa gợi ý ${(item['word'] as Json)['surface']}',
+                    tooltip: 'Sửa và lưu ${(item['word'] as Json)['surface']}',
                     icon: const Icon(Icons.edit_outlined),
-                    onPressed: busy
-                        ? null
-                        : () => run(() async {
-                            final edit = await reviewSuggestion(
-                              context,
-                              item['word'] as Json,
-                            );
-                            if (edit == null) return;
-                            await widget.api.patch(
-                              '$path/candidates/${item['id']}',
-                              {'revision': row['revision'], 'word': edit},
-                            );
-                            importRequest = null;
-                            importSignature = null;
-                            await refresh();
-                          }),
+                    onPressed: busy ? null : () => run(() => editAndSave(item)),
                   ),
                 ),
               ),

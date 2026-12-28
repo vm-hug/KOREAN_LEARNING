@@ -74,8 +74,11 @@ final _routerProvider = Provider<GoRouter>((ref) {
           ),
         ),
       ShellRoute(
-        builder: (context, state, child) =>
-            _Shell(session: session, path: state.matchedLocation, child: child),
+        builder: (context, state, child) => AdminShell(
+          session: session,
+          path: state.matchedLocation,
+          child: child,
+        ),
         routes: [
           GoRoute(
             path: '/dashboard',
@@ -112,11 +115,18 @@ final _routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/skills',
-            builder: (context, state) => SkillContentPage(
-              api: session.api,
-              isAdmin: session.profile?['role'] == 'ADMIN',
-            ),
+            redirect: (context, state) => SkillSection.grammar.path,
           ),
+          for (final section in SkillSection.values)
+            GoRoute(
+              path: section.path,
+              builder: (context, state) => SkillContentPage(
+                key: ValueKey(section),
+                api: session.api,
+                isAdmin: session.profile?['role'] == 'ADMIN',
+                section: section,
+              ),
+            ),
           GoRoute(
             path: '/practice-content',
             builder: (context, state) => PracticeContentPage(
@@ -165,8 +175,9 @@ class AdminApp extends ConsumerWidget {
   }
 }
 
-class _Shell extends StatelessWidget {
-  const _Shell({
+class AdminShell extends StatelessWidget {
+  const AdminShell({
+    super.key,
     required this.session,
     required this.path,
     required this.child,
@@ -178,24 +189,29 @@ class _Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final links = [
-      ('/dashboard', 'Tổng quan', Icons.dashboard_outlined),
-      ('/words', 'Từ vựng', Icons.translate),
-      ('/decks', 'Bộ thẻ', Icons.style_outlined),
-      ('/skills', 'Kỹ năng', Icons.school_outlined),
-      ('/practice-content', 'Truyện và TOPIK', Icons.auto_stories_outlined),
-      if (session.profile?['role'] == 'ADMIN') ...[
-        ('/commerce', 'Thương mại', Icons.storefront_outlined),
-        ('/users', 'Tài khoản', Icons.people_outline),
-        ('/audit', 'Nhật ký', Icons.history),
-      ],
-    ];
-    final selected = links.indexWhere(
-      (link) => path == link.$1 || path.startsWith('${link.$1}/'),
-    );
     final wide = MediaQuery.sizeOf(context).width >= 1024;
+    final navigation = _AdminNavigation(
+      path: path,
+      isAdmin: session.profile?['role'] == 'ADMIN',
+    );
     return Scaffold(
+      drawer: wide
+          ? null
+          : Drawer(
+              width: 256,
+              backgroundColor: ink,
+              child: SafeArea(child: navigation),
+            ),
       appBar: AppBar(
+        leading: wide
+            ? null
+            : Builder(
+                builder: (context) => IconButton(
+                  tooltip: 'Mở menu quản trị',
+                  icon: const Icon(Icons.menu_rounded),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              ),
         title: const Text(
           'Quản trị Học Hàn',
           overflow: TextOverflow.ellipsis,
@@ -208,70 +224,172 @@ class _Shell extends StatelessWidget {
       ),
       body: Row(
         children: [
-          if (wide)
-            ColoredBox(
-              color: ink,
-              child: SizedBox(
-                width: 228,
-                height: double.infinity,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 24, 14, 20),
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(8, 0, 8, 24),
-                      child: Row(
-                        children: [
-                          BrandMark(),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Học Hàn',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 18,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final (index, link) in links.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
-                        child: ListTile(
-                          selected: index == selected,
-                          iconColor: const Color(0xFFCBD5E1),
-                          textColor: const Color(0xFFCBD5E1),
-                          selectedTileColor: const Color(0xFF26385E),
-                          selectedColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          leading: Icon(link.$3, size: 21),
-                          title: Text(link.$2),
-                          onTap: () => context.go(link.$1),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+          if (wide) SizedBox(width: 228, child: navigation),
           Expanded(child: child),
         ],
       ),
-      bottomNavigationBar: wide || links.length == 1
-          ? null
-          : NavigationBar(
-              selectedIndex: selected < 0 ? 0 : selected,
-              onDestinationSelected: (index) => context.go(links[index].$1),
-              destinations: [
-                for (final link in links)
-                  NavigationDestination(icon: Icon(link.$3), label: link.$2),
-              ],
-            ),
     );
   }
+}
+
+class _AdminNavigation extends StatelessWidget {
+  const _AdminNavigation({required this.path, required this.isAdmin});
+
+  final String path;
+  final bool isAdmin;
+
+  @override
+  Widget build(BuildContext context) {
+    final links = [
+      ('/dashboard', 'Tổng quan', Icons.dashboard_outlined),
+      ('/words', 'Từ vựng', Icons.translate),
+      ('/decks', 'Bộ thẻ', Icons.style_outlined),
+      ('/skills', 'Kỹ năng', Icons.school_outlined),
+      ('/practice-content', 'Truyện và TOPIK', Icons.auto_stories_outlined),
+      if (isAdmin) ...[
+        ('/commerce', 'Thương mại', Icons.storefront_outlined),
+        ('/users', 'Tài khoản', Icons.people_outline),
+      ],
+    ];
+    return Material(
+      color: ink,
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 24, 14, 12),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(8, 0, 8, 24),
+                  child: Row(
+                    children: [
+                      BrandMark(),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Học Hàn',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                for (final (location, label, icon) in links)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: location == '/skills'
+                        ? _SkillsSidebarMenu(
+                            path: path,
+                            active: path.startsWith('/skills'),
+                          )
+                        : _SidebarLink(
+                            path: location,
+                            label: label,
+                            icon: icon,
+                            selected:
+                                path == location ||
+                                path.startsWith('$location/'),
+                          ),
+                  ),
+              ],
+            ),
+          ),
+          if (isAdmin)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Divider(color: Colors.white24),
+                  _SidebarLink(
+                    path: '/audit',
+                    label: 'Nhật ký quản trị',
+                    icon: Icons.history,
+                    selected: path == '/audit',
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+const _sidebarForeground = Color(0xFFCBD5E1);
+final _sidebarShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(12),
+);
+
+class _SidebarLink extends StatelessWidget {
+  const _SidebarLink({
+    required this.path,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    this.indented = false,
+  });
+
+  final String path, label;
+  final IconData icon;
+  final bool selected, indented;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    selected: selected,
+    dense: indented,
+    contentPadding: indented
+        ? const EdgeInsets.symmetric(horizontal: 12)
+        : null,
+    iconColor: _sidebarForeground,
+    textColor: _sidebarForeground,
+    selectedTileColor: const Color(0xFF26385E),
+    selectedColor: Colors.white,
+    shape: _sidebarShape,
+    leading: Icon(icon, size: indented ? 18 : 21),
+    title: Text(label),
+    onTap: () {
+      final scaffold = Scaffold.maybeOf(context);
+      if (scaffold?.isDrawerOpen == true) scaffold!.closeDrawer();
+      context.go(path);
+    },
+  );
+}
+
+class _SkillsSidebarMenu extends StatelessWidget {
+  const _SkillsSidebarMenu({required this.path, required this.active});
+
+  final String path;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    key: ValueKey(active),
+    initiallyExpanded: active,
+    shape: _sidebarShape,
+    collapsedShape: _sidebarShape,
+    childrenPadding: const EdgeInsets.fromLTRB(12, 0, 0, 6),
+    iconColor: Colors.white,
+    collapsedIconColor: _sidebarForeground,
+    textColor: Colors.white,
+    collapsedTextColor: active ? Colors.white : _sidebarForeground,
+    leading: const Icon(Icons.school_outlined, size: 21),
+    title: const Text('Kỹ năng'),
+    children: [
+      for (final section in SkillSection.values)
+        _SidebarLink(
+          path: section.path,
+          label: section.label,
+          icon: section.icon,
+          selected: path == section.path,
+          indented: true,
+        ),
+    ],
+  );
 }
 
 class _AccountActions extends StatelessWidget {
