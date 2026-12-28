@@ -70,9 +70,17 @@ class CommerceController {
     CommerceService.VnPayAck vnpayIpn(HttpServletRequest request) { return service.vnpayIpn(request.getParameterMap()); }
 
     @GetMapping("/payments/vnpay/return")
-    ResponseEntity<Void> vnpayReturn(HttpServletRequest request) {
+    ResponseEntity<?> vnpayReturn(HttpServletRequest request) {
+        var result=service.vnpayReturn(request.getParameterMap());
+        if (result.html()!=null) {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .header("Referrer-Policy","no-referrer")
+                    .header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
+                    .contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
+                    .body(result.html());
+        }
         return ResponseEntity.status(HttpStatus.SEE_OTHER).cacheControl(CacheControl.noStore())
-                .header("Referrer-Policy","no-referrer").location(service.vnpayReturn(request.getParameterMap())).build();
+                .header("Referrer-Policy","no-referrer").location(result.location()).build();
     }
 
     @PostMapping("/admin/commerce/vnpay/orders/{id}/verify")

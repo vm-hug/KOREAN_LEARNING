@@ -7,6 +7,7 @@ import java.util.UUID;
 final class CommerceDtos {
     enum Status { PENDING, PAID, FAILED, CANCELED, EXPIRED, REFUNDED }
     enum DemoOutcome { PAID, FAILED, CANCELED }
+    enum ReturnChannel { WEB, MOBILE }
 
     record Product(UUID id, UUID deckId, String name, long priceMinor, String currency, boolean active,
                    int version, boolean purchased, boolean checkoutAvailable, String providerProductId) {}
@@ -17,7 +18,9 @@ final class CommerceDtos {
     record Order(UUID id, UUID userId, UUID productId, UUID deckId, String productName, String provider,
                  long amountMinor, String currency, Status status, Instant createdAt, Instant updatedAt,
                  boolean demoCheckoutAvailable, String checkoutUrl) {}
-    record NewOrder(@NotNull UUID requestId, @NotNull UUID productId) {}
+    record NewOrder(@NotNull UUID requestId, @NotNull UUID productId, ReturnChannel returnChannel) {
+        ReturnChannel channel() { return returnChannel == null ? ReturnChannel.WEB : returnChannel; }
+    }
     record Verify(@NotNull UUID orderId) {}
     record DemoPayment(@NotNull DemoOutcome outcome) {}
     record Entitlement(UUID deckId, UUID productId, String productName, String status, Instant startsAt, Instant revokedAt) {}

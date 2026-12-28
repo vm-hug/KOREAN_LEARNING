@@ -66,6 +66,7 @@ String? learnerRedirect(
   SessionPhase phase,
   String path, {
   bool onboarded = false,
+  String? returnTo,
 }) {
   if (phase == SessionPhase.checking || phase == SessionPhase.failed) {
     return path == '/session' ? null : '/session';
@@ -79,7 +80,7 @@ String? learnerRedirect(
   if (phase == SessionPhase.signedOut) return authRoute ? null : '/login';
   if (!onboarded) return path == '/onboarding' ? null : '/onboarding';
   return authRoute || path == '/session' || path == '/' || path == '/onboarding'
-      ? '/home'
+      ? (returnTo ?? '/home')
       : null;
 }
 
@@ -87,14 +88,39 @@ final _routerProvider = Provider<GoRouter>((ref) {
   final session = ref.watch(_sessionProvider);
   final push = PushDevice(session.api);
   final offline = ref.watch(_offlineProvider);
+  String? pendingReturn;
   final router = GoRouter(
     initialLocation: '/session',
     refreshListenable: session,
-    redirect: (context, state) => learnerRedirect(
-      session.phase,
-      state.matchedLocation,
-      onboarded: session.profile?['onboardingComplete'] == true,
-    ),
+    redirect: (context, state) {
+      final path = state.matchedLocation;
+      if (session.phase == SessionPhase.checking &&
+          path != '/session' &&
+          path != '/' &&
+          path != '/onboarding' &&
+          !_authRoutes.containsValue(path)) {
+        pendingReturn ??= Uri(
+          path: state.uri.path,
+          queryParameters: state.uri.queryParameters.isEmpty
+              ? null
+              : state.uri.queryParameters,
+        ).toString();
+      }
+      final onboarded = session.profile?['onboardingComplete'] == true;
+      final target = learnerRedirect(
+        session.phase,
+        path,
+        onboarded: onboarded,
+        returnTo: pendingReturn,
+      );
+      if (session.phase == SessionPhase.ready &&
+          onboarded &&
+          target != null &&
+          target == pendingReturn) {
+        pendingReturn = null;
+      }
+      return target;
+    },
     routes: [
       GoRoute(path: '/', redirect: (context, state) => '/home'),
       GoRoute(

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:platform_client/platform_client.dart';
@@ -49,6 +50,7 @@ class _PurchaseDeckPageState extends State<PurchaseDeckPage> {
       final result = await widget.api.post(_sales, {
         'requestId': requestId,
         'productId': productId,
+        'returnChannel': kIsWeb ? 'WEB' : 'MOBILE',
       });
       if (!mounted) return;
       await context.push('/purchases/${result['id']}');
@@ -141,7 +143,8 @@ class PurchaseOrderPage extends StatefulWidget {
   State<PurchaseOrderPage> createState() => _PurchaseOrderPageState();
 }
 
-class _PurchaseOrderPageState extends State<PurchaseOrderPage> {
+class _PurchaseOrderPageState extends State<PurchaseOrderPage>
+    with WidgetsBindingObserver {
   Json? order;
   String? error;
   bool busy = true;
@@ -151,17 +154,37 @@ class _PurchaseOrderPageState extends State<PurchaseOrderPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(run(() => widget.api.get(path)));
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     poll?.cancel();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        order != null &&
+        _payable(order!) &&
+        !busy) {
+      unawaited(run(refreshStatus, automatic: true));
+    }
+  }
+
   Future<Json> verify() =>
       widget.api.post('$learningApi/payments/verify', {'orderId': widget.id});
+
+  Future<Json> refreshStatus() async {
+    final latest = await widget.api.get(path);
+    if (latest['status'] == 'PENDING' && _payable(latest)) {
+      return verify();
+    }
+    return latest;
+  }
 
   Future<void> run(
     Future<Json> Function() request, {
@@ -182,12 +205,20 @@ class _PurchaseOrderPageState extends State<PurchaseOrderPage> {
         if (_payable(next)) {
           poll = Timer(
             const Duration(seconds: 12),
-            () => run(verify, automatic: true),
+            () => run(refreshStatus, automatic: true),
           );
         }
       }
     } catch (failure) {
-      if (mounted) setState(() => error = apiMessage(failure));
+      if (mounted) {
+        setState(() => error = apiMessage(failure));
+        if (order != null && _payable(order!)) {
+          poll = Timer(
+            const Duration(seconds: 12),
+            () => run(refreshStatus, automatic: true),
+          );
+        }
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -201,7 +232,10 @@ class _PurchaseOrderPageState extends State<PurchaseOrderPage> {
       final target = Uri.tryParse(destination);
       if (target == null ||
           target.scheme != 'https' ||
-          target.host != 'sandbox.vnpayment.vn' ||
+          !const {
+            'sandbox.vnpayment.vn',
+            'sandbox.vnpaytest.vn',
+          }.contains(target.host) ||
           target.path != '/paymentv2/vpcpay.html' ||
           target.userInfo.isNotEmpty ||
           target.hasPort) {
@@ -255,6 +289,13 @@ class _PurchaseOrderPageState extends State<PurchaseOrderPage> {
             const SizedBox(height: 12),
             const Text('Thanh toán mô phỏng. Giao dịch dùng để kiểm thử.'),
           ],
+          if (row['provider'] == 'VNPAY_SANDBOX' &&
+              row['status'] == 'PENDING') ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Mở VNPay Sandbox để thanh toán. Sau khi hoàn tất, quay lại ứng dụng để tự động xác nhận đơn.',
+            ),
+          ],
           const SizedBox(height: 12),
           if (row['demoCheckoutAvailable'] == true)
             Wrap(
@@ -291,11 +332,22 @@ class _PurchaseOrderPageState extends State<PurchaseOrderPage> {
                   onPressed: () => context.go('/decks/${row['deckId']}'),
                   child: const Text('Mở bộ thẻ'),
                 ),
+              if (const [
+                'CANCELED',
+                'FAILED',
+                'EXPIRED',
+              ].contains(row['status']))
+                FilledButton(
+                  onPressed: () => context.go('/purchase/${row['deckId']}'),
+                  child: const Text('Thử mua lại'),
+                ),
               TextButton(
                 onPressed: busy
                     ? null
                     : () => run(
-                        _payable(row) ? verify : () => widget.api.get(path),
+                        _payable(row)
+                            ? refreshStatus
+                            : () => widget.api.get(path),
                       ),
                 child: const Text('Cập nhật trạng thái'),
               ),

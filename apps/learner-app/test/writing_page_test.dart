@@ -30,7 +30,7 @@ void main() {
       paints..path(
         color: const Color(0xFFB62455),
         style: PaintingStyle.stroke,
-          strokeWidth: (Paint()..strokeWidth = 64 * .027).strokeWidth,
+        strokeWidth: (Paint()..strokeWidth = 64 * .027).strokeWidth,
       ),
     );
     expect(find.text('1/2 đã viết'), findsOneWidget);

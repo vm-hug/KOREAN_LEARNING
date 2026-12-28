@@ -169,11 +169,11 @@ API thương mại có tiền tố `/api/v1`. API học viên dùng Firebase ID 
 | Endpoint | Hợp đồng |
 | --- | --- |
 | `GET /products?deckId=…` | Sản phẩm đang bán của bộ đã xuất bản, giá VND theo đồng, quyền đã mua và trạng thái checkout |
-| `POST /orders` | `requestId, productId`. Backend giữ snapshot giá/tên và gắn cổng thanh toán. Trả lại đơn cho mã yêu cầu đã dùng. Với VNPay Sandbox trả `checkoutUrl` đã ký khi đơn đang chờ |
+| `POST /orders` | `requestId, productId`, tùy chọn `returnChannel` (`WEB` mặc định hoặc `MOBILE`). Backend giữ snapshot giá/tên và gắn cổng thanh toán. Trả lại đơn cho mã yêu cầu đã dùng. Với VNPay Sandbox trả `checkoutUrl` đã ký khi đơn đang chờ |
 | `GET /orders` · `GET /orders/{id}` | Lịch sử phân trang và trạng thái đơn của học viên |
 | `POST /payments/verify` | `orderId`. Fake đọc trạng thái đã lưu ở adapter. VNPay Sandbox truy vấn QueryDr ngoài transaction cấp quyền, kiểm tra chữ ký và đối chiếu số tiền |
 | `POST /payments/mock/orders/{id}` | `outcome` là `PAID`, `FAILED` hoặc `CANCELED`. Chỉ dùng với `FAKE_DEMO` và đơn của chính học viên |
-| `GET /payments/vnpay/return` | Kiểm tra tham số ký do VNPay chuyển về, đối chiếu QueryDr đối với thanh toán thành công, rồi chuyển về trang đơn hàng |
+| `GET /payments/vnpay/return` | Kiểm tra tham số ký do VNPay chuyển về, đối chiếu QueryDr đối với thanh toán thành công (fallback xác nhận bằng callback có chữ ký HMAC-SHA512 nếu QueryDr lỗi tạm thời). Đơn `WEB` trả `303` về trang đơn hàng; đơn `MOBILE` trả trang HTML chuyển hướng về deep link `hochan://app/purchases/{id}` trên iOS/Android |
 | `GET /webhooks/payments/vnpay` | IPN VNPay, chữ ký HMAC-SHA512 theo tài liệu v2.1.0. Trả `RspCode` và `Message` theo giao thức của VNPay |
 | `POST /webhooks/payments/mock` | Chỉ local/test. Nhận `eventId, orderId` và header `X-Payment-Timestamp`, `X-Payment-Signature`. HMAC-SHA256 trên timestamp, dấu chấm và body thô. Đối chiếu kết quả thật của adapter mô phỏng |
 | `POST /payments/restore` · `GET /me/entitlements` | Xác minh lại giao dịch của tài khoản và liệt kê quyền ACTIVE hoặc REVOKED |

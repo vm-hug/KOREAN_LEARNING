@@ -10,5 +10,6 @@ interface PaymentProvider {
 
     String name();
     void begin(Order order, String clientIp);
+    default void begin(Order order, String clientIp, ReturnChannel channel) { begin(order, clientIp); }
     Confirmation verify(Order order);
 }

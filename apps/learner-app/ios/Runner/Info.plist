@@ -35,6 +35,8 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -43,6 +45,16 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.googleusercontent.apps.952755597864-q31l0r3lo8rd27f8absmhh6323qq0025</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.koreanlearning.learner</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>hochan</string>
 			</array>
 		</dict>
 	</array>

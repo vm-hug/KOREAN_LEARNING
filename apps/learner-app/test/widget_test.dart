@@ -19,6 +19,15 @@ void main() {
       learnerRedirect(SessionPhase.ready, '/profile', onboarded: true),
       isNull,
     );
+    expect(
+      learnerRedirect(
+        SessionPhase.ready,
+        '/session',
+        onboarded: true,
+        returnTo: '/purchases/order-1',
+      ),
+      '/purchases/order-1',
+    );
   });
 
   testWidgets('Hiệu ứng mở app rời đi mà vẫn giữ trang hiện tại', (

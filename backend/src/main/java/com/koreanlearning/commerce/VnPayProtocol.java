@@ -106,7 +106,8 @@ final class VnPayProtocol {
     static String date(Instant value) { return TIME.format(value); }
     static String scaled(long amount) { return Long.toString(Math.multiplyExact(amount,100)); }
     private static String ipAddress(String value) {
-        return value!=null && value.length()>=7 && value.length()<=45 && value.matches("[0-9A-Fa-f.:]+")
+        if (value == null || "0:0:0:0:0:0:0:1".equals(value) || "::1".equals(value)) return "127.0.0.1";
+        return value.length()>=7 && value.length()<=15 && value.matches("[0-9.]+")
                 ? value : "127.0.0.1";
     }
 }

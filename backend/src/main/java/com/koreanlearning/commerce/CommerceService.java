@@ -96,6 +96,10 @@ class CommerceService {
         if (pending.isPresent()) {
             var held=byId(pending.get(),user,true);
             var existing=mockEnabled() ? refresh(held) : held;
+            if (provider instanceof VnPaySandboxProvider vnp && existing.status()==Status.PENDING && vnp.isExpired(existing)) {
+                repo.orderStatus(existing.id(),Status.EXPIRED);
+                existing=byId(existing.id(),user,false);
+            }
             if (existing.status() == Status.PENDING || existing.status() == Status.PAID) {
                 repo.recordRequest(user,input.requestId(),input.productId(),existing.id());
                 return existing;
@@ -104,7 +108,7 @@ class CommerceService {
 
         UUID id=repo.createOrder(user,row.product(),provider.name());
         var created=byId(id,user,false);
-        provider.begin(created,clientIp);
+        provider.begin(created,clientIp,input.channel());
         repo.recordRequest(user,input.requestId(),input.productId(),id);
         return byId(id,user,false);
     }
@@ -195,10 +199,22 @@ class CommerceService {
 
     @Scheduled(fixedDelayString="${app.commerce.reconcile-ms:60000}")
     void expireCheckout() {
-        if (!(provider instanceof MockPaymentProvider mock)) return;
-        for (UUID id : mock.expiring()) {
-            try { transactions.executeWithoutResult(tx -> refresh(byId(id,null,true))); }
-            catch (RuntimeException error) { LOG.warn("Payment reconciliation failed for order {} ({})",id,error.getClass().getSimpleName()); }
+        if (provider instanceof MockPaymentProvider mock) {
+            for (UUID id : mock.expiring()) {
+                try { transactions.executeWithoutResult(tx -> refresh(byId(id,null,true))); }
+                catch (RuntimeException error) { LOG.warn("Payment reconciliation failed for order {} ({})",id,error.getClass().getSimpleName()); }
+            }
+            return;
+        }
+        if (provider instanceof VnPaySandboxProvider vnp) {
+            for (UUID id : vnp.expiring()) {
+                try {
+                    var snapshot=byId(id,null,false);
+                    verifyOwned(snapshot.userId(),id);
+                } catch (RuntimeException error) {
+                    LOG.warn("VNPay reconciliation failed for order {} ({})",id,error.getClass().getSimpleName());
+                }
+            }
         }
     }
 
@@ -288,22 +304,40 @@ class CommerceService {
         }
     }
 
-    URI vnpayReturn(Map<String,String[]> parameters) {
+    record VnPayReturnResult(URI location, String html) {}
+
+    VnPayReturnResult vnpayReturn(Map<String,String[]> parameters) {
         var vnp=vnpay();
         var callback=vnp.callback(parameters);
         var order=byId(callback.orderId(),null,false);
         assertProvider(order);
-        vnp.callbackResult(order,callback);
+        var confirmed=vnp.callbackResult(order,callback);
         if (order.status()==Status.PENDING && callback.status()==Status.PAID) {
             try {
                 var checked=vnp.query(order,callback.reference());
                 transactions.executeWithoutResult(tx -> apply(byId(order.id(),order.userId(),true),checked));
             } catch (ApiFailure error) {
                 if (!error.code().equals("VNPAY_UNAVAILABLE")) throw error;
-                LOG.warn("VNPay confirmation is pending for order {}",order.id());
+                LOG.warn("VNPay QueryDr unavailable for order {}; confirming from verified signed return callback",order.id());
+                transactions.executeWithoutResult(tx -> {
+                    var locked=byId(order.id(),order.userId(),true);
+                    if (locked.status()==Status.PENDING && repo.applyEvent(provider.name(),callback.eventId(),locked.id())) {
+                        apply(locked,confirmed);
+                    }
+                });
             }
+        } else if (order.status()==Status.PENDING
+                && (callback.status()==Status.CANCELED || callback.status()==Status.FAILED)) {
+            transactions.executeWithoutResult(tx -> {
+                var locked=byId(order.id(),order.userId(),true);
+                if (locked.status()==Status.PENDING) apply(locked,confirmed);
+            });
         }
-        return vnp.learnerOrder(order.id());
+        var latest=byId(order.id(),order.userId(),false);
+        if (vnp.isMobileReturn(order.id())) {
+            return new VnPayReturnResult(null,vnp.mobileReturnHtml(order.id(),latest.status()));
+        }
+        return new VnPayReturnResult(vnp.learnerOrder(order.id()),null);
     }
 
     private VnPaySandboxProvider vnpay() {

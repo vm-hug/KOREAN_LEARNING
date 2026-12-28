@@ -24,6 +24,7 @@ class PaymentConfiguration {
                                     @Value("${app.commerce.vnpay.return-url}") String returned,
                                     @Value("${app.commerce.vnpay.ipn-url:}") String ipn,
                                     @Value("${app.commerce.learner-origin}") String learner,
+                                    @Value("${app.commerce.mobile-return-scheme:hochan}") String mobileScheme,
                                     @Value("${app.commerce.vnpay.server-ip}") String ip) {
         if ("FAKE_DEMO".equalsIgnoreCase(provider)) {
             if (!environment.matchesProfiles("local | test") || environment.matchesProfiles("staging | prod")) {
@@ -37,7 +38,7 @@ class PaymentConfiguration {
             var http=new JdkClientHttpRequestFactory(client);
             http.setReadTimeout(Duration.ofSeconds(8));
             return new VnPaySandboxProvider(jdbc,RestClient.builder().requestFactory(http).build(),clock,
-                    merchant,secret,pay,query,returned,ipn,learner,ip);
+                    merchant,secret,pay,query,returned,ipn,learner,mobileScheme,ip);
         }
         if (!"OFF".equalsIgnoreCase(provider)) throw new IllegalStateException("Unknown payment provider.");
         return new PaymentProvider() {

@@ -34,6 +34,7 @@ app:
     provider: ${PAYMENT_PROVIDER:OFF}
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET:}
     learner-origin: ${LEARNER_WEB_ORIGIN:http://localhost:5173}
+    mobile-return-scheme: ${LEARNER_MOBILE_RETURN_SCHEME:hochan}
     vnpay:
       tmn-code: ${VNPAY_TMN_CODE:}
       hash-secret: ${VNPAY_HASH_SECRET:}
